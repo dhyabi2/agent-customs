@@ -3,7 +3,7 @@
   "issuer": "Agent Customs",
   "site": "https://montbaga.github.io/agent-customs/",
   "keyId": "-DC99sDa-qJjBp2N",
-  "signedAt": "2026-12-11T15:37:44.713Z",
+  "signedAt": "2026-12-14T13:17:57.219Z",
   "receipts": [
     {
       "network": "https://agent.leatherlawoffice.com/estate_attorney_directory",
@@ -164,6 +164,26 @@
       "inspectedAt": "2026-12-08T21:22:42.293Z",
       "expiresAt": "2027-01-12T21:22:42.293Z",
       "agentFacts": "agent.28usc1782.com/get_my_discovery.agentfacts.json"
+    },
+    {
+      "network": "https://klinik-sehat-qr2c.netlify.app/klinik_sehat",
+      "path": "klinik-sehat-qr2c.netlify.app/klinik_sehat.json",
+      "stamp": "Cleared",
+      "verdict": "CLEARED",
+      "fingerprint": "sha256:7ce384eb510b58e1db475c08bfd9e48660529b8c06345fab82c4e7ddcc825754",
+      "inspectedAt": "2026-12-14T13:17:57.219Z",
+      "expiresAt": "2027-01-18T13:17:57.219Z",
+      "agentFacts": "klinik-sehat-qr2c.netlify.app/klinik_sehat.agentfacts.json"
+    },
+    {
+      "network": "https://apotek-sehat-53dg.netlify.app/apotek_sehat",
+      "path": "apotek-sehat-53dg.netlify.app/apotek_sehat.json",
+      "stamp": "Cleared",
+      "verdict": "CLEARED",
+      "fingerprint": "sha256:646229ac8221bc7524cee4137b74d2bc3ce0ba9e972445e457fa47e6a8547ec4",
+      "inspectedAt": "2026-12-14T13:17:57.219Z",
+      "expiresAt": "2027-01-18T13:17:57.219Z",
+      "agentFacts": "apotek-sehat-53dg.netlify.app/apotek_sehat.agentfacts.json"
     }
   ]
 }

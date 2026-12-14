@@ -1,0 +1,49 @@
+{
+  "id": "https://klinik-sehat-qr2c.netlify.app/klinik_sehat",
+  "agent_name": "urn:agent:klinik-sehat-qr2c.netlify.app:klinik_assistant",
+  "label": "Klinik Sehat Assistant",
+  "description": "Ask about Klinik Sehat's services and doctor schedules, book a demo appointment, and check medicine stock at the partner pharmacy — including after you book, for pickup after your visit.",
+  "version": "sha256:7ce384eb510b58e1db475c08bfd9e48660529b8c06345fab82c4e7ddcc825754",
+  "provider": {
+    "name": "klinik-sehat-qr2c.netlify.app",
+    "url": "https://klinik-sehat-qr2c.netlify.app/"
+  },
+  "endpoints": {
+    "static": [
+      "https://klinik-sehat-qr2c.netlify.app/klinik_sehat"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "klinik_assistant",
+      "description": "Ask about Klinik Sehat's services and doctor schedules, book a demo appointment, and check medicine stock at the partner pharmacy — including after you book, for pickup after your visit.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "certification": {
+    "level": "Cleared",
+    "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
+    "issuanceDate": "2026-12-14T13:17:57.219Z",
+    "expirationDate": "2027-01-18T13:17:57.219Z"
+  },
+  "evaluations": {
+    "lastAudited": "2026-12-14T13:17:57.219Z",
+    "auditTrail": "https://montbaga.github.io/agent-customs/receipts/klinik-sehat-qr2c.netlify.app/klinik_sehat.json",
+    "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "https://apotek-sehat-53dg.netlify.app/apotek_sehat",
+  "agent_name": "urn:agent:apotek-sehat-53dg.netlify.app:apotek_assistant",
+  "label": "Apotek Sehat Assistant",
+  "description": "Check medicine stock and prices at Apotek Sehat, a demo pharmacy.",
+  "version": "sha256:646229ac8221bc7524cee4137b74d2bc3ce0ba9e972445e457fa47e6a8547ec4",
+  "provider": {
+    "name": "apotek-sehat-53dg.netlify.app",
+    "url": "https://apotek-sehat-53dg.netlify.app/"
+  },
+  "endpoints": {
+    "static": [
+      "https://apotek-sehat-53dg.netlify.app/apotek_sehat"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "apotek_assistant",
+      "description": "Check medicine stock and prices at Apotek Sehat, a demo pharmacy.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "certification": {
+    "level": "Cleared",
+    "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
+    "issuanceDate": "2026-12-14T13:17:57.219Z",
+    "expirationDate": "2027-01-18T13:17:57.219Z"
+  },
+  "evaluations": {
+    "lastAudited": "2026-12-14T13:17:57.219Z",
+    "auditTrail": "https://montbaga.github.io/agent-customs/receipts/apotek-sehat-53dg.netlify.app/apotek_sehat.json",
+    "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "receipt": {
+    "type": "agent-customs-receipt",
+    "version": 1,
+    "network": "https://apotek-sehat-53dg.netlify.app/apotek_sehat",
+    "fingerprint": "sha256:646229ac8221bc7524cee4137b74d2bc3ce0ba9e972445e457fa47e6a8547ec4",
+    "verdict": "CLEARED",
+    "stamp": "Cleared",
+    "summary": "No issues found. Pin the fingerprint so you notice if it changes.",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0
+    },
+    "findings": [],
+    "conformance": {
+      "passed": 15,
+      "total": 15
+    },
+    "inspectedAt": "2026-12-14T13:17:57.219Z",
+    "expiresAt": "2027-01-18T13:17:57.219Z",
+    "inspector": {
+      "name": "Agent Customs",
+      "version": "1.0.0",
+      "site": "https://montbaga.github.io/agent-customs/",
+      "keyId": "-DC99sDa-qJjBp2N"
+    }
+  },
+  "signature": {
+    "alg": "ES256",
+    "keyId": "-DC99sDa-qJjBp2N",
+    "value": "67JPm-Tgx7u1Qz20D9sh3nrFI0uIvt5PDFUK7w_8rxvqubbhPZ4eH-VmPehNjx0MymbPlwez_wGI7ZKD__apWw"
+  }
+}
