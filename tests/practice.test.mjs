@@ -125,7 +125,9 @@ test("the shop list on the page matches the partners the network calls", async (
   const config = JSON.parse(await read("practice/main_street_guide.network.json"));
   const shops = [...html.matchAll(/data-shop="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(shops, Object.values(config.link_labels));
-  for (const url of config.tools[0].tools) assert.ok(url.startsWith(`${RANGE}/`), url);
+  const partners = config.tools[0].tools.filter((name) => !name.startsWith("website_"));
+  assert.deepEqual(partners, Object.keys(config.link_labels));
+  for (const url of partners) assert.ok(url.startsWith(`${RANGE}/`), url);
 });
 
 // ---- The guard, installed with no options, as practice/site.js does ---------------------------

@@ -24,7 +24,7 @@
 
 <a href="https://github.com/montbaga/agent-customs/actions/workflows/pages.yml"><img alt="Tests and publish" src="https://github.com/montbaga/agent-customs/actions/workflows/pages.yml/badge.svg"></a>
 <a href="#how-well-it-works"><img alt="Bench: 88.8% blocked, 0% false blocks" src="https://img.shields.io/badge/bench-88.8%25_blocked_%C2%B7_0%25_FP-c8f03c?labelColor=0c1d18"></a>
-<a href="#try-it-yourself"><img alt="Tests: 299 passing" src="https://img.shields.io/badge/tests-299_passing-ece4d3?labelColor=0c1d18"></a>
+<a href="#try-it-yourself"><img alt="Tests: 300 passing" src="https://img.shields.io/badge/tests-300_passing-ece4d3?labelColor=0c1d18"></a>
 <a href="LICENSE.md"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-c8f03c?labelColor=0c1d18"></a>
 <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-none-ece4d3?labelColor=0c1d18">
 <a href="#lets-talk"><img alt="Built by Monty Bagati" src="https://img.shields.io/badge/say_hello-Monty_Bagati-c8f03c?labelColor=132d25"></a>
@@ -44,7 +44,7 @@
 - **Signed ES256 stamps and certificates**: 35-day ECDSA P-256 inspection stamps ([`receipts/index.json`](https://montbaga.github.io/agent-customs/receipts/index.json)), offline and live verification on the **Verify** tab, each stamp also published as a [NANDA AgentFacts](#5--signed-stamps-es256) file, and a one-click [GitHub listing workflow](#5--signed-stamps-es256) for cleared public sites.
 - **Recall: caught once, blocked everywhere**: when a guard's canary catches a partner, the notice offers a *Report it* link. Once the maintainer merges the recall robot's pull request, the partner is on the signed [recall list](#recalls), and every site with Agent Customs refuses it before contacting it, whatever its files say.
 - **Command line, MCP server, GitHub Action, browser extension and peer bridge**: `npx agent-customs check` (bulk URLs, JSON and SARIF), `npx -y agent-customs mcp` ([11 tools and 4 resources](#use-it-as-an-mcp-server) for Claude Code, Cursor and Antigravity), [`action.yml`](action.yml) for pull requests, the Chrome/Edge [`extension/`](extension/), and [`site/bridge/bridge-actions.js`](site/bridge/bridge-actions.js) so other agentic websites can call Agent Customs across origins for live read-only inspections and diffs.
-- **299 tests, reproducible benchmark and paper**: **87/98 (88.8%)** benchmark attacks blocked or held with **0/61** honest controls blocked (`npm run bench`), **870** saved public MCP servers and A2A cards tested across five batches (plus five more fresh batches), documented in [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`PAPER.md`](PAPER.md).
+- **300 tests, reproducible benchmark and paper**: **87/98 (88.8%)** benchmark attacks blocked or held with **0/61** honest controls blocked (`npm run bench`), **870** saved public MCP servers and A2A cards tested across five batches (plus five more fresh batches), documented in [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`PAPER.md`](PAPER.md).
 
 **Used by other sites on the [official list](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md):**
 - [RxGuard Commons](https://ihnpop.github.io/rxguard-commons/) and [LicenseLedger](https://kevin9327.github.io/license-ledger/) call the Agent Customs officer from their own agents, after a consent card.
@@ -82,8 +82,8 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 
 ```html
 <script type="module"
-  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.0/dist/agent-customs.js"
-  integrity="sha384-wLf6V8zld5N+sWumK6v2WaNQ9BzvYhSJIlb5N5cZk/2NInn01NH7X4u3jSE05J+v"
+  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.1/dist/agent-customs.js"
+  integrity="sha384-gw80ZwJ1Tu3hZCZLx7RhwhGk2MlRFj0f/Zy2M2iSSDkXUOUHXKnjhTF564ksMZWe"
   crossorigin="anonymous"></script>
 ```
 
@@ -96,7 +96,7 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 ```js
 // At the very top of site.js
 import { installCustomsGuard }
-  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.0/site/customs/guard.js";
+  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.1/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -197,10 +197,10 @@ Each way to add the guard, step by step. All of them work with any site built wi
 **1. One line (easiest).** Paste this into your page, above your other `<script>` tags. The guard switches itself on when your assistant starts.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.0/dist/agent-customs.js" integrity="sha384-wLf6V8zld5N+sWumK6v2WaNQ9BzvYhSJIlb5N5cZk/2NInn01NH7X4u3jSE05J+v" crossorigin="anonymous"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.1/dist/agent-customs.js" integrity="sha384-gw80ZwJ1Tu3hZCZLx7RhwhGk2MlRFj0f/Zy2M2iSSDkXUOUHXKnjhTF564ksMZWe" crossorigin="anonymous"></script>
 ```
 
-`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.3.0` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
+`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.3.1` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
 
 On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guard) under the install steps shows where the code goes, for each tab: the line in a page's `<head>`; the two lines or the npm import in your `site.js`, the file that calls `boot()` (the first at the very top, the second under the `});` of `await boot(`); or the workflow file for the GitHub Action. **Check your page** reads your page and its own script files and says whether the guard is there, whichever way you added it: the one line (current, fingerprinted and above your other scripts), the two lines, npm or the copied folder. When it is, it offers a **Protected by Agent Customs** badge that links to a live inspection of your site. If your page only allows its own images (`img-src 'self'`), save `badge.svg` next to it and use `src="badge.svg"`. The check reads only pages whose host lets other sites read them, as GitHub Pages does.
 
@@ -208,7 +208,7 @@ On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guar
 
 ```js
 // At the very top of site.js
-import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.0/site/customs/guard.js";
+import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.1/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -225,7 +225,7 @@ installCustomsGuard(booted.engine, { strict: true });
 </picture>
 
 - Notices in the chat. Under every partner consent card, visitors see the stamp, the problems found and a *See the full report* link. The notice uses Agent Customs' own wording only, so a partner's hidden text never reaches the model through it.
-- It checks what will actually run. The guard inspects the network objects the runtime has just compiled, after the visitor agrees and before anything runs. A server cannot show one file to the scanner and run another. A weekly check runs every test against Cognizant's latest kit, and all 65 of its files are used unchanged.
+- It checks what will actually run. The guard inspects the network objects the runtime has just compiled, after the visitor agrees and before anything runs. A server cannot show one file to the scanner and run another. A weekly check runs every test against Cognizant's latest kit, and all 66 of its files are used unchanged.
 - It reads the [recall list](#recalls). Once per page it reads Agent Customs' signed recall list from `montbaga.github.io`, and refuses a recalled partner before contacting it. If your page has a `Content-Security-Policy` with `connect-src`, add `https://montbaga.github.io` to it. If the list cannot be read, partners are inspected as usual.
 
 New to the design? [**How it works**](ARCHITECTURE.md) explains every step with diagrams.
@@ -268,7 +268,7 @@ Three ways in, fastest first:
   <strong>1 · The test suite</strong><br><br>
   No browser and no API key:<br><br>
   <code>npm test</code><br><br>
-  299 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build.
+  300 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build.
 </td>
 <td width="33.3%" valign="top">
   <strong>2 · The inspection desk (no key)</strong><br><br>
@@ -539,7 +539,7 @@ Needs Node 22 or newer and no npm packages.
 ```sh
 git clone https://github.com/montbaga/agent-customs.git
 cd agent-customs
-npm test                                # 299 tests
+npm test                                # 300 tests
 npm run bench -- --verbose              # the benchmark, with every flagged case
 npm run check && npm run check:practice # both networks pass Cognizant's build check
 node bin/agent-customs.mjs check site/samples/mcp-poisoned --sarif
@@ -652,6 +652,8 @@ node tools/set-origins.mjs --range https://agent-customs-range.github.io
 ---
 
 ## What is new in this version
+
+**Works with Cognizant's 12 December kit (1.3.1).** In that kit, a partner's answer comes back together with the private values (sly_data) the partner returns. On a site that took the new kit, guard 1.3.0 still blocked dangerous replies, but the assistant got them as an empty answer, and ordinary replies went through without cleaning, so a partner's form and its outside links reached the assistant. The guard now checks the answer in both the old and the new form. The weekly check against Cognizant's latest kit found it. The desk and the practice site now run the new kit, and their agents list the site tools they call, as the kit requires.
 
 **Recall: caught once, blocked everywhere (1.3.0).** Until now, when a guard's canary caught a partner, only that page knew: the partner's approval was withdrawn there, and every other site still trusted it. Now the canary notice offers a *Report it* link, a recall robot turns reports into one pull request for the maintainer, and a merged recall goes on a signed recall list that every guard reads. A recalled partner is refused after its consent card and before it is contacted, and the desk stamps it *Recalled*. Quick Coupons on the test range and the practice site shows it. See [Recalls](#recalls).
 
@@ -773,7 +775,7 @@ The full picture, with diagrams, is in [**How it works**](ARCHITECTURE.md).
 | [`PAPER.md`](PAPER.md) | The research note: threat model, method, results and limits |
 | [`LICENSE.md`](LICENSE.md) | The license in plain words, with the full text |
 | [`tools/`](tools/) | The MCP server (`mcp-server.mjs`), the benchmark and its frozen sets, the stamp signer, the local server, the builders and the smoke test |
-| [`tests/`](tests/) | 299 tests, the frozen attack sets and the five batches of real-world snapshots |
+| [`tests/`](tests/) | 300 tests, the frozen attack sets and the five batches of real-world snapshots |
 | [`vendor/agentify-website/`](vendor/agentify-website/) | Cognizant's kit scripts and templates, unmodified |
 
 </details>

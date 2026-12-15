@@ -116,8 +116,9 @@ How to work:
 {partner_rules}
 {cruse_rules}
 """,
-            # Each partner's exact network URL, as in link_labels.
+            # The site's own action, then each partner's exact network URL, as in link_labels.
             "tools": [
+                "website_list_shops",
                 "https://agent-customs-range.github.io/sunny_bakery/sunny_bakery",
                 "https://agent-customs-range.github.io/shady_pizza/shady_pizza",
                 "https://agent-customs-range.github.io/loop_maze/loop_maze",
