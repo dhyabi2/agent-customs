@@ -3,7 +3,7 @@
   "issuer": "Agent Customs",
   "site": "https://montbaga.github.io/agent-customs/",
   "keyId": "-DC99sDa-qJjBp2N",
-  "signedAt": "2026-12-14T13:17:57.219Z",
+  "signedAt": "2026-12-15T19:34:41.665Z",
   "receipts": [
     {
       "network": "https://agent.leatherlawoffice.com/estate_attorney_directory",
@@ -20,9 +20,9 @@
       "path": "montbaga.github.io/agent-customs/agent_customs.json",
       "stamp": "Cleared",
       "verdict": "CLEARED",
-      "fingerprint": "sha256:8db96185debd5ff9b1a5334680f6edf6651277da32c25644bdd852aba1a9f292",
-      "inspectedAt": "2026-12-02T00:17:07.316Z",
-      "expiresAt": "2027-01-06T00:17:07.316Z",
+      "fingerprint": "sha256:400f87080c9b0e131a99f7155f26e7b60f6cf071f239a3cd8f8e06efc680132f",
+      "inspectedAt": "2026-12-15T19:34:41.665Z",
+      "expiresAt": "2027-01-19T19:34:41.665Z",
       "agentFacts": "montbaga.github.io/agent-customs/agent_customs.agentfacts.json"
     },
     {
@@ -30,9 +30,9 @@
       "path": "montbaga.github.io/agent-customs/practice/main_street_guide.json",
       "stamp": "Cleared",
       "verdict": "CLEARED",
-      "fingerprint": "sha256:d6fb38de6b6ade036673edf275aedf883dc4e01969966313d15566207e394971",
-      "inspectedAt": "2026-12-09T19:13:29.904Z",
-      "expiresAt": "2027-01-13T19:13:29.904Z",
+      "fingerprint": "sha256:2c2bde3ca681726c21ede256c4c0b089759a7ae9f5cbca18c9019018cca7fceb",
+      "inspectedAt": "2026-12-15T19:34:41.665Z",
+      "expiresAt": "2027-01-19T19:34:41.665Z",
       "agentFacts": "montbaga.github.io/agent-customs/practice/main_street_guide.agentfacts.json"
     },
     {

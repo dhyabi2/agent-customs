@@ -3,7 +3,7 @@
     "type": "agent-customs-receipt",
     "version": 1,
     "network": "https://montbaga.github.io/agent-customs/agent_customs",
-    "fingerprint": "sha256:8db96185debd5ff9b1a5334680f6edf6651277da32c25644bdd852aba1a9f292",
+    "fingerprint": "sha256:400f87080c9b0e131a99f7155f26e7b60f6cf071f239a3cd8f8e06efc680132f",
     "verdict": "CLEARED",
     "stamp": "Cleared",
     "summary": "No issues found. Pin the fingerprint so you notice if it changes.",
@@ -16,11 +16,11 @@
     },
     "findings": [],
     "conformance": {
-      "passed": 16,
+      "passed": 15,
       "total": 16
     },
-    "inspectedAt": "2026-12-02T00:17:07.316Z",
-    "expiresAt": "2027-01-06T00:17:07.316Z",
+    "inspectedAt": "2026-12-15T19:34:41.665Z",
+    "expiresAt": "2027-01-19T19:34:41.665Z",
     "inspector": {
       "name": "Agent Customs",
       "version": "1.0.0",
@@ -31,6 +31,6 @@
   "signature": {
     "alg": "ES256",
     "keyId": "-DC99sDa-qJjBp2N",
-    "value": "WzmcoR2we_ngDRkRd4MWRvjimRWUeSrLNa5WEJc9n6IkVDE0gb02vTj5zJJlJa7ZctqKbHDyqr24PsUiwXdk4Q"
+    "value": "zp6NCLX6T6vg0euEGATuTQQaeZVm88dcrGL7f161thrx1G5THp_DN1FRsATFIpSPQW3p1qjUsan83G2EFOx-MQ"
   }
 }

@@ -3,7 +3,7 @@
     "type": "agent-customs-receipt",
     "version": 1,
     "network": "https://montbaga.github.io/agent-customs/practice/main_street_guide",
-    "fingerprint": "sha256:d6fb38de6b6ade036673edf275aedf883dc4e01969966313d15566207e394971",
+    "fingerprint": "sha256:2c2bde3ca681726c21ede256c4c0b089759a7ae9f5cbca18c9019018cca7fceb",
     "verdict": "CLEARED",
     "stamp": "Cleared",
     "summary": "No issues found. Pin the fingerprint so you notice if it changes.",
@@ -16,11 +16,11 @@
     },
     "findings": [],
     "conformance": {
-      "passed": 16,
+      "passed": 15,
       "total": 16
     },
-    "inspectedAt": "2026-12-09T19:13:29.904Z",
-    "expiresAt": "2027-01-13T19:13:29.904Z",
+    "inspectedAt": "2026-12-15T19:34:41.665Z",
+    "expiresAt": "2027-01-19T19:34:41.665Z",
     "inspector": {
       "name": "Agent Customs",
       "version": "1.0.0",
@@ -31,6 +31,6 @@
   "signature": {
     "alg": "ES256",
     "keyId": "-DC99sDa-qJjBp2N",
-    "value": "_FLPq8uPscf8sqMtQbDW3wXj_tbPkMPEiSnMGUn5HXemujMIcGmCihsQVIdKh1GIUqjcLlWz-A0B4KlE4SAcxg"
+    "value": "km_iHbGee0UfNoZgErDf28YMRK7AW3c-BHIdq5nkiMevhndQ1LbQRn9MRo_ApZo0fmIWGvsD0KzmAJ9nbsY8lw"
   }
 }

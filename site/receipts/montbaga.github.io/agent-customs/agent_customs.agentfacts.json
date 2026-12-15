@@ -3,7 +3,7 @@
   "agent_name": "urn:agent:montbaga.github.io:customs_officer",
   "label": "Agent Customs",
   "description": "Inspects Open Agentic Web agent networks before they run: spec conformance, hidden or harmful instructions, the sites they reach, private-data rules and changes since approval.",
-  "version": "sha256:8db96185debd5ff9b1a5334680f6edf6651277da32c25644bdd852aba1a9f292",
+  "version": "sha256:400f87080c9b0e131a99f7155f26e7b60f6cf071f239a3cd8f8e06efc680132f",
   "provider": {
     "name": "montbaga.github.io",
     "url": "https://montbaga.github.io/"
@@ -38,11 +38,11 @@
   "certification": {
     "level": "Cleared",
     "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
-    "issuanceDate": "2026-12-02T00:17:07.316Z",
-    "expirationDate": "2027-01-06T00:17:07.316Z"
+    "issuanceDate": "2026-12-15T19:34:41.665Z",
+    "expirationDate": "2027-01-19T19:34:41.665Z"
   },
   "evaluations": {
-    "lastAudited": "2026-12-02T00:17:07.316Z",
+    "lastAudited": "2026-12-15T19:34:41.665Z",
     "auditTrail": "https://montbaga.github.io/agent-customs/receipts/montbaga.github.io/agent-customs/agent_customs.json",
     "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
   }
