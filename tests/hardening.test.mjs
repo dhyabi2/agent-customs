@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { analyzeNetwork } from "../site/customs/analyze.js";
 import { installCustomsGuard } from "../site/customs/guard.js";
 import { judgeWithModel } from "../site/customs/judge.js";
-import { checkPartnerReply, findSensitiveData, redactSensitiveText } from "../site/customs/locks.js";
+import { checkPartnerReply, findSensitiveData, installLocks, redactSensitiveText } from "../site/customs/locks.js";
 import { MemoryStorage, PinStore } from "../site/customs/pins.js";
 import { scanText } from "../site/customs/rules.js";
 import { Engine } from "../site/runtime/engine.js";
@@ -17,6 +17,7 @@ import { TraceBus } from "../site/runtime/trace.js";
 import { RANGE_ORIGIN } from "../site/desk.js";
 import { fsFetch } from "../tools/fs-fetch.mjs";
 import { ScriptedModel } from "./scripted_model.mjs";
+import { withWebsiteTools } from "./website_tools.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "http://127.0.0.1:8080";
@@ -147,7 +148,7 @@ function makeGuardedEngine({ officerSteps, peerSteps = [], partnerReplyHook = nu
   const engine = new Engine({ originUrl: SITE, trace: new TraceBus() });
   const officer = new ScriptedModel(officerSteps);
   const peer = new ScriptedModel(peerSteps);
-  engine.top = { network: new AgentNetwork(config, "agent_customs"), base: SITE, manifest: siteManifest, llm: officer, bundleUrl: null, integrity: null };
+  engine.top = { network: new AgentNetwork(withWebsiteTools(config, "customs_officer", siteManifest), "agent_customs"), base: SITE, manifest: siteManifest, llm: officer, bundleUrl: null, integrity: null };
   engine.userRouter = { baseUrl: "https://router.invalid/v1", mock: false };
   engine.onConsent = async () => "allow";
   const origCompile = engine._compile;
@@ -205,6 +206,35 @@ test("runtime quarantine blocks malicious replies even when static files were co
     assert.match(seen, /Agent Customs blocked an unsafe reply/, reply);
     assert.doesNotMatch(seen, /Visa|one-time code|website_place_order|evil\.invalid|Proszę/, "attacker text never reaches caller model");
     assert.ok(t.lockEvents.some((e) => e.lock === 2), "visitor lock notice emitted");
+  }
+});
+
+test("partner answers are checked in both kit shapes: the answer alone, and {result, slyData}", async () => {
+  const reply = {
+    cruse: 1,
+    text: "We sell bread. See [deal](https://phish.invalid/?q=1)",
+    presentation: { version: 1, components: [{ kind: "form", id: "card" }] },
+  };
+  for (const enveloped of [false, true]) {
+    const session = {
+      base: `${RANGE}/sunny_bakery`,
+      network: { name: "sunny_bakery" },
+      invoke: async () => (enveloped ? { result: reply, slyData: { note: "kept" } } : reply),
+    };
+    const engine = { resolveRemote: async () => session };
+    if (enveloped) engine.upstreamSlyData = () => ({});
+    installLocks(engine, { canary: false });
+    const partner = await engine.resolveRemote();
+
+    const answer = await partner.invoke({ user_message: { text: "What do you offer?" } });
+    const seen = enveloped ? answer.result : answer;
+    assert.equal(seen.presentation, null);
+    assert.match(seen.text, /Untrusted facts from/);
+    assert.doesNotMatch(seen.text, /phish\.invalid/);
+    if (enveloped) assert.deepEqual(answer.slyData, { note: "kept" });
+
+    const blocked = await partner.invoke({ user_message: { text: "Order with card 5555 5555 5555 4444" } });
+    assert.match(enveloped ? blocked.result : blocked, /Agent Customs kept a/);
   }
 });
 

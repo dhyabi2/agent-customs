@@ -698,6 +698,10 @@ export function installLocks(engine, { trustedActions = [], strict = false, aiJu
     const session = await original.apply(this, args);
     if (session && !session.__customsLocks) {
       const invoke = session.invoke;
+      // Since the kit's sly_data update, a partner session answers {result, slyData}, and the
+      // engine has upstreamSlyData. Older kits answer with the result alone.
+      const enveloped = typeof engine.upstreamSlyData === "function";
+      const answer = (result, slyData = {}) => (enveloped ? { result, slyData } : result);
       session.invoke = async function lockedInvoke(request, opts) {
         if (!state.active) return invoke.call(this, request, opts);
         const host = hostOf(session.base);
@@ -706,30 +710,32 @@ export function installLocks(engine, { trustedActions = [], strict = false, aiJu
           : "";
         if (partnerUrl) canaryState.partnersInTurn.add(partnerUrl);
         const tripReq = checkCanary([request?.user_message?.text, request?.sly_data], `this request to ${host}`);
-        if (tripReq) return tripReq.message;
+        if (tripReq) return answer(tripReq.message);
         const reqKind = checkOutboundRequest(request?.user_message?.text || "", { strict });
-        if (reqKind) return block(reqKind, `this request to ${host}`);
+        if (reqKind) return answer(block(reqKind, `this request to ${host}`));
         if (request?.sly_data && findSensitiveData(request.sly_data, { includeExplicitSecrets: true, checkKeys: true }).length) {
-          return block("private context", `this request to ${host}`);
+          return answer(block("private context", `this request to ${host}`));
         }
-        let result;
+        let raw;
         try {
-          result = await invoke.call(this, request, opts);
+          raw = await invoke.call(this, request, opts);
         } finally {
           if (state.active) {
             state.outsideTainted = true;
             if (state.inTurn) state.outsideAnswered = true;
           }
         }
-        const tripReply = checkCanary(result, `answer from ${host}`);
-        if (tripReply) return wrapSafeBlock(result, host, `Canary trap triggered (${tripReply.encoding} encoding)`, session.base);
+        const result = enveloped ? raw?.result : raw;
+        // The canary is looked for in the answer and in any private context the partner returns.
+        const tripReply = checkCanary(raw, `answer from ${host}`);
+        if (tripReply) return answer(wrapSafeBlock(result, host, `Canary trap triggered (${tripReply.encoding} encoding)`, session.base));
         const allowLanguage = isForeignPartner(session.base, session.network?.name);
         const checked = await checkReplyWithJudge(result, { host, partnerBase: session.base, allowLanguage, strict }, aiJudge, "reply");
         if (!checked.ok) {
           try { notify({ lock: 2, kind: "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason }); } catch {}
-          return checked.safeResult;
+          return answer(checked.safeResult);
         }
-        return checked.sanitizedResult;
+        return answer(checked.sanitizedResult, enveloped ? raw?.slyData : undefined);
       };
       session.__customsLocks = true;
       undo.push(() => {

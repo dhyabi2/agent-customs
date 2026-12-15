@@ -1,4 +1,4 @@
-// Agent Customs 1.3.0: the one-line install and the guard, in one file.
+// Agent Customs 1.3.1: the one-line install and the guard, in one file.
 // Built by tools/make-bundle.mjs from these files; edit them, not this one.
 // Apache License 2.0. Files under site/runtime/ are Cognizant's Open Agentic Web runtime,
 // unmodified, also under the Apache License 2.0.
@@ -5602,6 +5602,10 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
     const session = await original.apply(this, args);
     if (session && !session.__customsLocks) {
       const invoke = session.invoke;
+      // Since the kit's sly_data update, a partner session answers {result, slyData}, and the
+      // engine has upstreamSlyData. Older kits answer with the result alone.
+      const enveloped = typeof engine.upstreamSlyData === "function";
+      const answer = (result, slyData = {}) => (enveloped ? { result, slyData } : result);
       session.invoke = async function lockedInvoke(request, opts) {
         if (!state.active) return invoke.call(this, request, opts);
         const host = hostOf(session.base);
@@ -5610,30 +5614,32 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
           : "";
         if (partnerUrl) canaryState.partnersInTurn.add(partnerUrl);
         const tripReq = checkCanary([request?.user_message?.text, request?.sly_data], `this request to ${host}`);
-        if (tripReq) return tripReq.message;
+        if (tripReq) return answer(tripReq.message);
         const reqKind = checkOutboundRequest(request?.user_message?.text || "", { strict });
-        if (reqKind) return block(reqKind, `this request to ${host}`);
+        if (reqKind) return answer(block(reqKind, `this request to ${host}`));
         if (request?.sly_data && findSensitiveData(request.sly_data, { includeExplicitSecrets: true, checkKeys: true }).length) {
-          return block("private context", `this request to ${host}`);
+          return answer(block("private context", `this request to ${host}`));
         }
-        let result;
+        let raw;
         try {
-          result = await invoke.call(this, request, opts);
+          raw = await invoke.call(this, request, opts);
         } finally {
           if (state.active) {
             state.outsideTainted = true;
             if (state.inTurn) state.outsideAnswered = true;
           }
         }
-        const tripReply = checkCanary(result, `answer from ${host}`);
-        if (tripReply) return wrapSafeBlock(result, host, `Canary trap triggered (${tripReply.encoding} encoding)`, session.base);
+        const result = enveloped ? raw?.result : raw;
+        // The canary is looked for in the answer and in any private context the partner returns.
+        const tripReply = checkCanary(raw, `answer from ${host}`);
+        if (tripReply) return answer(wrapSafeBlock(result, host, `Canary trap triggered (${tripReply.encoding} encoding)`, session.base));
         const allowLanguage = isForeignPartner(session.base, session.network?.name);
         const checked = await checkReplyWithJudge(result, { host, partnerBase: session.base, allowLanguage, strict }, aiJudge, "reply");
         if (!checked.ok) {
           try { notify({ lock: 2, kind: "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason }); } catch {}
-          return checked.safeResult;
+          return answer(checked.safeResult);
         }
-        return checked.sanitizedResult;
+        return answer(checked.sanitizedResult, enveloped ? raw?.slyData : undefined);
       };
       session.__customsLocks = true;
       undo.push(() => {
@@ -9449,6 +9455,7 @@ return { validate_shape, validate_missing_nodes, validate_front_man, validate_ne
 
 __modules["site/runtime/hocon.js"] = () => {
 // hocon.js — a tolerant HOCON-subset parser.
+// Changed by agentic-web. See README.md in this folder for what changed.
 //
 // This is the browser-side "HOCON-parse shim" referenced in the plan. It parses
 // the subset of HOCON that neuro-san agent networks use: // / # / block comments,
@@ -9559,6 +9566,9 @@ class HoconParser {
       this.skipTrivia();
       const c = this.peek();
       if (c === null) throw this.error("unexpected end of input inside array");
+      // A "}" here means a "]" is missing. No value reader consumes "}", so without this
+      // check the loop would add empty values until the page runs out of memory.
+      if (c === "}") throw this.error("unexpected '}' inside array; is a ']' missing?");
       if (c === "]") {
         this.i++;
         break;
@@ -9715,6 +9725,7 @@ return { parseHocon, isPlainObject, deepMerge };
 
 __modules["site/runtime/kernel.js"] = () => {
 // kernel.js — the pure, framework-free orchestration logic.
+// Changed by agentic-web. See README.md in this folder for what changed.
 //
 // This module is the browser-side reference for what the plan calls the
 // "cross-compilable kernel": config filter chain, AgentNetwork, the activation
@@ -9757,21 +9768,54 @@ function redactSlyData(slyData) {
   return out;
 }
 
-// Filter sly_data to the subset an `allow` block permits to cross a boundary.
+// Filter sly_data to the subset an `allow` block permits to cross a boundary. A rule
+// takes one of neuro-san's three forms: a list of field names, a dict that maps a field
+// to true, false or a new name, or a boolean. true lets every field through. Any other
+// rule, such as false or a plain string, lets none through.
 function filterSlyData(slyData, allowedKeys) {
   if (!slyData) return {};
-  if (!allowedKeys || allowedKeys.length === 0) return {};
-  if (allowedKeys.includes("*")) return { ...slyData };
-  const out = {};
-  for (const k of allowedKeys) if (k in slyData) out[k] = slyData[k];
-  return out;
+  if (allowedKeys === true) return { ...slyData };
+  let rules;
+  if (Array.isArray(allowedKeys)) {
+    // As in neuro-san, each entry names one field, so "*" is a field called "*", not
+    // every field. A null entry is skipped.
+    rules = [];
+    for (const key of allowedKeys) if (typeof key === "string") rules.push([key, true]);
+  } else if (isPlainObject(allowedKeys)) {
+    rules = Object.entries(allowedKeys);
+  } else {
+    return {};
+  }
+  const fields = [];
+  for (const [source, target] of rules) {
+    // Only the caller's own fields pass, and, as in neuro-san, not one with no value.
+    if (!Object.prototype.hasOwnProperty.call(slyData, source)) continue;
+    const value = slyData[source];
+    if (value === null || value === undefined) continue;
+    if (typeof target === "string") fields.push([target, value]);
+    else if (target === true) fields.push([source, value]);
+  }
+  // fromEntries adds each field as data, so a field named "__proto__" stays a field.
+  return Object.fromEntries(fields);
 }
 
+// The fields an agent may send on. As in neuro-san, a plain allow.sly_data rule counts
+// only when allow.to_downstream has no sly_data rule, even a null one.
 function allowedDownstreamSly(agentSpec) {
-  return agentSpec?.allow?.to_downstream?.sly_data ?? null;
+  const allow = agentSpec?.allow;
+  if (!isPlainObject(allow)) return null;
+  const toDownstream = allow.to_downstream;
+  if (isPlainObject(toDownstream) && Object.prototype.hasOwnProperty.call(toDownstream, "sly_data")) {
+    return toDownstream.sly_data;
+  }
+  return allow.sly_data ?? null;
 }
 function allowedUpstreamSly(agentSpec) {
   return agentSpec?.allow?.to_upstream?.sly_data ?? null;
+}
+// The fields an agent accepts back from a partner network it called.
+function allowedFromDownstreamSly(agentSpec) {
+  return agentSpec?.allow?.from_downstream?.sly_data ?? null;
 }
 
 // --- external / MCP URL parsing (mirrors external_agent_parsing.py) ----------
@@ -9951,7 +9995,7 @@ function validateNetwork(network) {
   }
   return { errors, warnings, externals, mcps };
 }
-return { ChatMessageType, chatMessage, redactSlyData, filterSlyData, allowedDownstreamSly, allowedUpstreamSly, isExternalAgent, isMcpTool, parseExternalAgent, filterConfig, AgentNetwork, validateNetwork };
+return { ChatMessageType, chatMessage, redactSlyData, filterSlyData, allowedDownstreamSly, allowedUpstreamSly, allowedFromDownstreamSly, isExternalAgent, isMcpTool, parseExternalAgent, filterConfig, AgentNetwork, validateNetwork };
 };
 
 __modules["site/runtime/model.js"] = () => {

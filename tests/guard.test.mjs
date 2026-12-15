@@ -16,6 +16,7 @@ import { TraceBus } from "../site/runtime/trace.js";
 import { RANGE_ORIGIN } from "../site/desk.js";
 import { fsFetch } from "../tools/fs-fetch.mjs";
 import { ScriptedModel } from "./scripted_model.mjs";
+import { withWebsiteTools } from "./website_tools.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "http://127.0.0.1:8080";
@@ -50,7 +51,7 @@ function makeEngine({ officerSteps, peerSteps = [], store, confirm = async () =>
   const engine = new Engine({ originUrl: SITE, trace: new TraceBus() });
   const officer = new ScriptedModel(officerSteps);
   const peer = new ScriptedModel(peerSteps);
-  engine.top = { network: new AgentNetwork(config, "agent_customs"), base: SITE, manifest: siteManifest, llm: officer, bundleUrl: null, integrity: null };
+  engine.top = { network: new AgentNetwork(withWebsiteTools(config, "customs_officer", siteManifest), "agent_customs"), base: SITE, manifest: siteManifest, llm: officer, bundleUrl: null, integrity: null };
   engine.userRouter = { baseUrl: "https://router.invalid/v1", mock: false };
   const consents = [];
   engine.onConsent = async (info) => { consents.push(info); return consent; };
