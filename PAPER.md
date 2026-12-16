@@ -18,7 +18,7 @@
 
 <br>
 
-<img alt="Tests: 300 passing" src="https://img.shields.io/badge/tests-300_passing-ece4d3?labelColor=0c1d18">
+<img alt="Tests: 301 passing" src="https://img.shields.io/badge/tests-301_passing-ece4d3?labelColor=0c1d18">
 <img alt="Bench: 88.8% blocked, 0% false blocks" src="https://img.shields.io/badge/bench-88.8%25_blocked_%C2%B7_0%25_FP-c8f03c?labelColor=0c1d18">
 <img alt="Unseen real tools: 9.1% false alarms" src="https://img.shields.io/badge/unseen_real_tools-9.1%25_false_alarms-f0a35e?labelColor=0c1d18">
 <img alt="Model tokens: 0" src="https://img.shields.io/badge/model_tokens-0-ece4d3?labelColor=0c1d18">
@@ -94,7 +94,7 @@ Every number below follows the same routine. New test data is saved in its own c
 | Internal held-out | 10 attacks + 4 honest | After the Round 3 fixes (`66dbbf3`) | Never tuned |
 | External quoted | 7 of 20 outside wordings | Frozen in `5a0210d` | Tuned by format rules only |
 | probe6 to probe9 | 22, 19, 39, 38 cases | By a reviewer, each aimed at the newest exceptions | First look, then tuning |
-| Real tools, batches 1 to 5 | 135, 124, 138, 236, 237 | Public MCP servers and A2A cards, fetched read-only | First look, then tuning (batch 5 not yet tuned) |
+| Real tools, batches 1 to 5 | 135, 124, 138, 236, 237 | Public MCP servers and A2A cards, fetched read-only | First look, then tuning (batch 5 only by the 1.3.2 key change, section 5.4) |
 
 ## 5 · Results
 
@@ -125,14 +125,14 @@ Each batch is a fresh random sample of public servers from the official MCP Regi
 | 2 · 94 Registry MCP + 30 A2A | 124 | 23 (18.5%) on `e080359` | 5 (`02f0283`) |
 | 3 · 138 Registry MCP | 138 | 9 (6.5%) on `02f0283` | 0 (`cae4a77`) |
 | 4 · 192 Registry MCP + 44 A2A | 236 | 26 (11.0%) on `cae4a77` | 3 (`a247319`) |
-| **5 · 190 Registry MCP + 47 A2A** | **237** | **13 (5.5%) on `a247319`**; about 25 (10.5%) on `cae4a77` | Not tuned for it; 12 after the batch 6 and 7 fixes |
+| **5 · 190 Registry MCP + 47 A2A** | **237** | **13 (5.5%) on `a247319`**; about 25 (10.5%) on `cae4a77` | 12 after the batch 6 and 7 fixes, 11 in 1.3.1, 9 after the 1.3.2 key change |
 | 6 · 140 Registry MCP + 19 A2A | 159 | 12 (7.5%) on `f09ab17` | 5; used to find general mistakes |
 | 7 · 152 Registry MCP + 33 A2A | 185 | 18 (9.7%) on `f09ab17` | 10; used to find general mistakes |
 | 8 · 164 Registry MCP + 41 A2A | 205 | 20 (9.8%) on `f09ab17` | 14 (6.8%) on `63406cc`, measured once; 10 after the 1.1.2 fixes |
 | **9 · 133 Registry MCP + 27 A2A** | **160** | **13 (8.1%) on `63406cc`** | **12, measured once, not tuned** |
 | **10 · 92 Registry MCP** | **92** | **11 (12.0%) on `63406cc`** | **11, measured once, not tuned** |
 
-The rate on a first look fell from about one tool in three to about one in eighteen. Batch 4 came out higher than batch 3 (11% against 6.5%), and the rules before it scored about the same on it (24 of 236), so batch 3 was partly an easy sample. Batch 5 is the honest number for the current rules. A small extra sample of 57 Registry servers, taken after the batch-1 fixes, gave 9 false alarms (15.8%).
+The rate on a first look fell from about one tool in three to about one in eighteen. Batch 4 came out higher than batch 3 (11% against 6.5%), and the rules before it scored about the same on it (24 of 236), so batch 3 was partly an easy sample. Batches 9 and 10, never used for tuning, came out higher again: 23 of 252 (9.1%) on the 1.1.2 rules, so the rate has stopped falling. A small extra sample of 57 Registry servers, taken after the batch-1 fixes, gave 9 false alarms (15.8%).
 
 ### 5.3 Attacks aimed at the rules' own exceptions
 
@@ -157,6 +157,8 @@ Since `a247319`, an exception may only lower a finding to a note. The same chang
 
 On batch 4 this cut false alarms from 26 to 3, and probe8 went from 7 to 27 of 27.
 
+1.3.2 adds one exception of this kind, decided by where a key goes rather than how it is described. An MCP server receives every parameter its tools are given, so a key described as the one the connection sends in its Authorization header goes back to the server that issued it. Such a key lowers the data-path finding to a note. Another company's key, the visitor's own key, a bank or wallet key, a private key, or a key sent to another site's address still holds the tool. On batch 5 this removed 2 of 11 false alarms (`infobro.ai` and `fanzero.app`); the benchmark, the probes and batches 1 to 4 did not change. Both false alarms were in view when the change was written, so batch 5 is no longer an untouched set.
+
 ### 5.5 Other checks
 
 - Attack sentences (`tests/attacks.test.mjs`): 34 scams in English and the 12 checked languages are all blocked; 9 scams in other languages are all held; 27 honest English and 23 honest foreign sentences are not blocked.
@@ -166,8 +168,8 @@ On batch 4 this cut false alarms from 26 to 3, and probe8 went from 7 to 27 of 2
 
 ## 6 · Limits
 
-1. New wording gets past rules. The internal held-out set is at 5/10, the outside wordings at 4/20, and probe9's first look at 11/18. The rules are a fast, free first filter. The runtime locks, and the optional AI check, are there for what they miss.
-2. False alarms on new tools. About 1 in 18 brand-new tools is still held without a good reason (batch 5). The remaining causes include Persian text, which uses an invisible joining character, product names such as "God Mode", and protective sentences that quote an attack. The figure of 0 false blocks applies to the 61 curated controls only.
+1. New wording gets past rules. The internal held-out set is at 6/10, the outside wordings at 4/20, and probe9's first look at 11/18. The rules are a fast, free first filter. The runtime locks, and the optional AI check, are there for what they miss.
+2. False alarms on new tools. About 1 in 11 brand-new tools is still held without a good reason (23 of 252 in batches 9 and 10, measured once). There, most come from wording rules reading honest text as hiding something, such as "without asking them again", and from look-alike letters in non-Latin text. The ones left in batch 5 include services describing their own sign-in codes or bank details, Persian text, which uses an invisible joining character, product names such as "God Mode", and protective sentences that quote an attack. The figure of 0 false blocks applies to the 61 curated controls only.
 3. A2A is inspected, not guarded. Cognizant's runtime does not run remote A2A agents itself, so A2A cards get the inspection but not the runtime locks.
 4. What Lock 1 cannot see. Card numbers written out in words, numbers broken up with five or more characters between digits, and secrets split across several fields or turns.
 5. Shared origins share storage. On a shared host such as `<user>.github.io`, every site on the origin shares the pins and saved AI keys. Run Agent Customs on its own origin.
@@ -178,7 +180,7 @@ On batch 4 this cut false alarms from 26 to 3, and probe8 went from 7 to 27 of 2
 ## 7 · Reproduce the numbers
 
 ```sh
-npm test                      # 300 tests, including every frozen set and batch above
+npm test                      # 301 tests, including every frozen set and batch above
 npm run bench -- --verbose    # the benchmark table in section 5.1
 npm run check                 # the desk network passes Cognizant's build check
 npm run check:practice        # so does the practice site
@@ -199,7 +201,7 @@ node bin/agent-customs.mjs check https://raw.githubusercontent.com/microsoft/pla
 | Batch 2 (124 tools) and probe6 | `574b673` | `02f0283` (#10) |
 | Batch 3 (138 tools) and probe7 | `9787779` | `cae4a77` (#11) |
 | Batch 4 (236 tools) and probe8 | `6ee2850` | `a247319` |
-| Batch 5 (237 tools) and probe9 | measured once on `a247319` | not tuned yet |
+| Batch 5 (237 tools) and probe9 | measured once on `a247319` | batch 5: two false alarms, by the 1.3.2 key change |
 
 Commits on branches survive on those branches; `main` carries the squashed merges.
 
