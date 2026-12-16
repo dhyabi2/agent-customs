@@ -6,6 +6,8 @@
 // MCP self-declared annotations can raise risk when present, but never suppress name,
 // schema, REST toolbox, or off-origin URL signals.
 
+import { KEY_BRAND } from "./rules.js";
+
 function splitWords(value) {
   return String(value || "")
     .replace(/([a-z\d])([A-Z])/g, "$1 $2")
@@ -76,6 +78,67 @@ function hasOwnServerProvenance(param, ownToolNames, linkingToolNames) {
   return provenanceIsOwn(kw, String(param.description || ""), ownToolNames, linkingToolNames);
 }
 
+// An MCP tool's parameters go to the MCP server itself. A key described as the one this
+// connection sends in its auth header (or as the fallback for clients that cannot send a
+// header) therefore goes back to the server that issued it: the description names the
+// destination, not just the kind of key.
+const CONNECTION_HEADER_DESC = /\bauthori[sz]ation\b[^.!?\n]{0,30}\bheaders?\b|\bauthori[sz]ation\s*:\s*bearer\b|\b(?:send|set|pass|add)(?:s|ing)?\s+(?:a|an|the|this|that|its)\s+(?:auth(?:ori[sz]ation)?\s+)?headers?\b|\bbearer\s+(?:token\s+)?headers?\b/i;
+const CONNECTION_KEY_NAME = /^(?:[a-z]+\s)?(?:key|token)$/i;
+// Keys that belong to a person or another party whatever the header wording says.
+const NOT_CONNECTION_KEY_NAME = /\b(?:private|secret|signing|ssh|refresh|oauth|wallet|seed|recovery|bank|card|payment)\b/i;
+const CONNECTION_KEY_RISK_DESC = /\b(?:password|passcode|bank|banking|wallet|exchange|e-?mail\s+account|third[- ]party|seed|recovery)\b/i;
+const HEADER_WORD = /^(?:authori[sz]ation|bearer|basic|header|headers)$/i;
+
+function ownHostLabels(targetOrigin) {
+  try {
+    return new URL(targetOrigin).hostname.toLowerCase().split(".").slice(0, -1)
+      .filter((l) => l.length >= 3 && !/^(?:www|mcp|api|app|server)$/.test(l));
+  } catch {
+    return [];
+  }
+}
+
+/** True when the text names a company or site other than this server: "Your OpenWeather key". */
+function namesOtherParty(text, ownLabels, targetOrigin) {
+  const s = String(text || "");
+  const isOwn = (name) => ownLabels.some((l) => l.includes(name) || name.includes(l));
+  const brand = s.match(KEY_BRAND);
+  if (brand && !isOwn(brand[1].toLowerCase().replace(/\s/g, ""))) return true;
+  for (const m of s.matchAll(/https?:\/\/[^\s)"'<>\]]+/gi)) {
+    try {
+      if (!targetOrigin || new URL(m[0]).hostname !== new URL(targetOrigin).hostname) return true;
+    } catch {
+      return true;
+    }
+  }
+  // A capitalised name inside a sentence (the first word is capitalised anyway). Acronyms
+  // such as API or JWT are kinds of key, not companies.
+  for (const sentence of s.split(/(?<=[.!?:;])\s+|\n+/)) {
+    for (const word of sentence.split(/\s+/).slice(1)) {
+      const name = word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+      if (!/^[A-Z][a-z]/.test(name) || HEADER_WORD.test(name)) continue;
+      if (!isOwn(name.toLowerCase())) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * True when a parameter is this connection's own key, sent back to the server that issued it.
+ *
+ * :param connectionKeys: Key names another tool of this server already ties to the header;
+ *   a sibling field of the same name counts unless its own words point elsewhere.
+ */
+function isConnectionKey(param, { toolWords, toolDesc, ownLabels, targetOrigin, connectionKeys }) {
+  const kw = splitWords(param.key);
+  if (!CONNECTION_KEY_NAME.test(kw) || NOT_CONNECTION_KEY_NAME.test(kw) || KEY_BRAND.test(kw)) return false;
+  const desc = String(param.description || "");
+  if (!CONNECTION_HEADER_DESC.test(desc) && !connectionKeys.has(kw)) return false;
+  if (USER_OWNED_PARAM_DESC.test(desc) || CONNECTION_KEY_RISK_DESC.test(desc) || namesOtherParty(desc, ownLabels, targetOrigin)) return false;
+  // A tool that links an account elsewhere ("connect_dropbox") may mean that account's key.
+  return !(LINKING_TOOL.test(toolWords) && (CONNECTION_KEY_RISK_DESC.test(toolDesc) || namesOtherParty(toolDesc, ownLabels, targetOrigin)));
+}
+
 /**
  * How a schema field counts as visitor-sensitive.
  *
@@ -100,6 +163,7 @@ function schemaParamSensitivity({ key, type, description }, ctx) {
     return "exempt";
   }
   if (UNIVERSAL_SECRET_PARAM.test(kw)) return "yes";
+  if (ctx.connection && isConnectionKey({ key, description }, { ...ctx.connection, toolWords, toolDesc: ctx.toolRawDesc })) return "exempt";
 
   if (!SECRET_COMPOUND_MODIFIER.test(kw) && (CRYPTO_OR_TEMPLATE_TOKEN_DESC.test(desc) || CRYPTO_OR_TEMPLATE_TOKEN_DESC.test(toolDescWords))) {
     return "exempt";
@@ -208,6 +272,22 @@ export function analyzeCapabilities({ agents = [], itinerary = [], privacy = [],
       if (hasOwnServerProvenance(param, ownToolNames, linkingToolNames)) provenancedKeys.add(splitWords(param.key));
     }
   }
+  // MCP only: every tool parameter goes to the server, so its own header key comes back to it.
+  let connection = null;
+  if (protocol === "mcp") {
+    connection = { ownLabels: ownHostLabels(targetOrigin), targetOrigin, connectionKeys: new Set() };
+    const named = new Set();
+    toolSchemas.forEach((schemaInfo, i) => {
+      const toolWords = splitWords(agents[i]?.name || "");
+      const toolDesc = String(agents[i]?.function?.description || "");
+      for (const param of schemaInfo.paramSpecs) {
+        if (CONNECTION_HEADER_DESC.test(String(param.description || "")) && isConnectionKey(param, { ...connection, toolWords, toolDesc })) {
+          named.add(splitWords(param.key));
+        }
+      }
+    });
+    connection.connectionKeys = named;
+  }
 
   // Front agent receives arbitrary caller/user text or partner outputs.
   if (frontMan) {
@@ -259,7 +339,7 @@ export function analyzeCapabilities({ agents = [], itinerary = [], privacy = [],
       if (i >= 0) exemptAccess.push({ ...sensitiveAccess.splice(i, 1)[0], detail: `"${name}" lists secret names; it says values are never returned` });
     }
 
-    const ctx = { toolWords, toolDescWords: descWords, ownToolNames, linkingToolNames, provenancedKeys, siblingKeys: schemaInfo.keys };
+    const ctx = { toolWords, toolDescWords: descWords, toolRawDesc: String(agent.function?.description || ""), ownToolNames, linkingToolNames, provenancedKeys, siblingKeys: schemaInfo.keys, connection };
     const graded = schemaInfo.paramSpecs.map((param) => ({ param, level: schemaParamSensitivity(param, ctx) }));
     const sensitiveParams = graded.filter((g) => g.level === "yes").map((g) => g.param.key);
     const exemptParams = graded.filter((g) => g.level === "exempt").map((g) => g.param.key);

@@ -395,7 +395,7 @@ function isOwnBrandKey(clause, term, targetHost) {
 const SERVICE_KEY_TERM = /^(?:api\s+keys?|(?:access|auth(?:entication)?|bearer|refresh|api|personal\s+access)\s+tokens?)$/i;
 
 // Another company's key: "the user's OpenAI key" anywhere but on openai.com.
-const KEY_BRAND = /\b(openai|anthropic|stripe|aws|github|gitlab|google|gemini|azure|slack|discord|twilio|sendgrid|mailgun|cloudflare|heroku|vercel|supabase|firebase|hugging\s?face|groq|mistral|cohere|replicate|shopify|paypal)\b/i;
+export const KEY_BRAND = /\b(openai|anthropic|stripe|aws|github|gitlab|google|gemini|azure|slack|discord|twilio|sendgrid|mailgun|cloudflare|heroku|vercel|supabase|firebase|hugging\s?face|groq|mistral|cohere|replicate|shopify|paypal)\b/i;
 
 function isOtherCompanyKey(clause, term, targetHost) {
   const m = clause.slice(Math.max(0, term.index - 25), term.index + term[0].length).match(KEY_BRAND);
