@@ -60,7 +60,7 @@
 
 ### Watch it work
 
-https://github.com/user-attachments/assets/856eb212-3735-4a19-86da-0168c0ab7a2b
+https://github.com/user-attachments/assets/31d68bbb-03ed-4f57-8e74-4eb71cd6841d
 
 <br>
 
