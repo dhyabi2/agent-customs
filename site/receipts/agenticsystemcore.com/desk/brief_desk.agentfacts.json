@@ -1,0 +1,49 @@
+{
+  "id": "https://agenticsystemcore.com/desk/brief_desk",
+  "agent_name": "urn:agent:agenticsystemcore.com:desk_assistant",
+  "label": "Brief Desk",
+  "description": "Find passages in published knowledge nodes, check each against its published digest, and collect them in a brief of cited cards.",
+  "version": "sha256:05334e19a66560328901bec6c13b0eac6b96c0359451b1abc082e08b32b0f684",
+  "provider": {
+    "name": "agenticsystemcore.com",
+    "url": "https://agenticsystemcore.com/"
+  },
+  "endpoints": {
+    "static": [
+      "https://agenticsystemcore.com/desk/brief_desk"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "desk_assistant",
+      "description": "Find passages in published knowledge nodes, check each against its published digest, and collect them in a brief of cited cards.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "certification": {
+    "level": "Cleared",
+    "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
+    "issuanceDate": "2026-12-18T13:20:29.971Z",
+    "expirationDate": "2027-01-22T13:20:29.971Z"
+  },
+  "evaluations": {
+    "lastAudited": "2026-12-18T13:20:29.971Z",
+    "auditTrail": "https://montbaga.github.io/agent-customs/receipts/agenticsystemcore.com/desk/brief_desk.json",
+    "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
+  }
+}

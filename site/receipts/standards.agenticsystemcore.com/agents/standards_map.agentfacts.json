@@ -1,0 +1,49 @@
+{
+  "id": "https://standards.agenticsystemcore.com/agents/standards_map",
+  "agent_name": "urn:agent:standards.agenticsystemcore.com:standards_map_guide",
+  "label": "Standards Map guide",
+  "description": "Answers from the published passages of Standards Map, each checked against its digest, with their addresses.",
+  "version": "sha256:fe345ef32160a7258b8a546464031c05f2266099383c4a1e09ebf3bf96115e46",
+  "provider": {
+    "name": "standards.agenticsystemcore.com",
+    "url": "https://standards.agenticsystemcore.com/"
+  },
+  "endpoints": {
+    "static": [
+      "https://standards.agenticsystemcore.com/agents/standards_map"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "standards_map_guide",
+      "description": "Answers from the published passages of Standards Map, each checked against its digest, with their addresses.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "certification": {
+    "level": "Cleared",
+    "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
+    "issuanceDate": "2026-12-18T13:20:29.971Z",
+    "expirationDate": "2027-01-22T13:20:29.971Z"
+  },
+  "evaluations": {
+    "lastAudited": "2026-12-18T13:20:29.971Z",
+    "auditTrail": "https://montbaga.github.io/agent-customs/receipts/standards.agenticsystemcore.com/agents/standards_map.json",
+    "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
+  }
+}

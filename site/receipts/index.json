@@ -3,7 +3,7 @@
   "issuer": "Agent Customs",
   "site": "https://montbaga.github.io/agent-customs/",
   "keyId": "-DC99sDa-qJjBp2N",
-  "signedAt": "2026-12-15T19:34:41.665Z",
+  "signedAt": "2026-12-18T13:20:29.971Z",
   "receipts": [
     {
       "network": "https://agent.leatherlawoffice.com/estate_attorney_directory",
@@ -184,6 +184,36 @@
       "inspectedAt": "2026-12-14T13:17:57.219Z",
       "expiresAt": "2027-01-18T13:17:57.219Z",
       "agentFacts": "apotek-sehat-53dg.netlify.app/apotek_sehat.agentfacts.json"
+    },
+    {
+      "network": "https://agenticsystemcore.com/desk/brief_desk",
+      "path": "agenticsystemcore.com/desk/brief_desk.json",
+      "stamp": "Cleared",
+      "verdict": "CLEARED",
+      "fingerprint": "sha256:05334e19a66560328901bec6c13b0eac6b96c0359451b1abc082e08b32b0f684",
+      "inspectedAt": "2026-12-18T13:20:29.971Z",
+      "expiresAt": "2027-01-22T13:20:29.971Z",
+      "agentFacts": "agenticsystemcore.com/desk/brief_desk.agentfacts.json"
+    },
+    {
+      "network": "https://patterns.agenticsystemcore.com/agents/pattern_cards",
+      "path": "patterns.agenticsystemcore.com/agents/pattern_cards.json",
+      "stamp": "Cleared",
+      "verdict": "CLEARED",
+      "fingerprint": "sha256:803bbb6c420f8808b8148b534c7168666615197986885b69a4240d0d5fefacf3",
+      "inspectedAt": "2026-12-18T13:20:29.971Z",
+      "expiresAt": "2027-01-22T13:20:29.971Z",
+      "agentFacts": "patterns.agenticsystemcore.com/agents/pattern_cards.agentfacts.json"
+    },
+    {
+      "network": "https://standards.agenticsystemcore.com/agents/standards_map",
+      "path": "standards.agenticsystemcore.com/agents/standards_map.json",
+      "stamp": "Cleared",
+      "verdict": "CLEARED",
+      "fingerprint": "sha256:fe345ef32160a7258b8a546464031c05f2266099383c4a1e09ebf3bf96115e46",
+      "inspectedAt": "2026-12-18T13:20:29.971Z",
+      "expiresAt": "2027-01-22T13:20:29.971Z",
+      "agentFacts": "standards.agenticsystemcore.com/agents/standards_map.agentfacts.json"
     }
   ]
 }

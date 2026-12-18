@@ -1,0 +1,49 @@
+{
+  "id": "https://patterns.agenticsystemcore.com/agents/pattern_cards",
+  "agent_name": "urn:agent:patterns.agenticsystemcore.com:pattern_cards_guide",
+  "label": "Systems Graph guide",
+  "description": "Answers from the published passages of Systems Graph, each checked against its digest, with their addresses.",
+  "version": "sha256:803bbb6c420f8808b8148b534c7168666615197986885b69a4240d0d5fefacf3",
+  "provider": {
+    "name": "patterns.agenticsystemcore.com",
+    "url": "https://patterns.agenticsystemcore.com/"
+  },
+  "endpoints": {
+    "static": [
+      "https://patterns.agenticsystemcore.com/agents/pattern_cards"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "pattern_cards_guide",
+      "description": "Answers from the published passages of Systems Graph, each checked against its digest, with their addresses.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "certification": {
+    "level": "Cleared",
+    "issuer": "Agent Customs (https://montbaga.github.io/agent-customs/)",
+    "issuanceDate": "2026-12-18T13:20:29.971Z",
+    "expirationDate": "2027-01-22T13:20:29.971Z"
+  },
+  "evaluations": {
+    "lastAudited": "2026-12-18T13:20:29.971Z",
+    "auditTrail": "https://montbaga.github.io/agent-customs/receipts/patterns.agenticsystemcore.com/agents/pattern_cards.json",
+    "auditorID": "Agent Customs, ES256 key -DC99sDa-qJjBp2N"
+  }
+}

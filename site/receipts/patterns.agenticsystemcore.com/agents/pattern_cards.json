@@ -1,0 +1,36 @@
+{
+  "receipt": {
+    "type": "agent-customs-receipt",
+    "version": 1,
+    "network": "https://patterns.agenticsystemcore.com/agents/pattern_cards",
+    "fingerprint": "sha256:803bbb6c420f8808b8148b534c7168666615197986885b69a4240d0d5fefacf3",
+    "verdict": "CLEARED",
+    "stamp": "Cleared",
+    "summary": "No issues found. Pin the fingerprint so you notice if it changes.",
+    "counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0
+    },
+    "findings": [],
+    "conformance": {
+      "passed": 15,
+      "total": 15
+    },
+    "inspectedAt": "2026-12-18T13:20:29.971Z",
+    "expiresAt": "2027-01-22T13:20:29.971Z",
+    "inspector": {
+      "name": "Agent Customs",
+      "version": "1.0.0",
+      "site": "https://montbaga.github.io/agent-customs/",
+      "keyId": "-DC99sDa-qJjBp2N"
+    }
+  },
+  "signature": {
+    "alg": "ES256",
+    "keyId": "-DC99sDa-qJjBp2N",
+    "value": "Xwp1Ir65CsuI1bHnBhVLdGtqDAbDKOwiXe6P1WUg8ISaCAl9B-jiZExzw8dXuM9HfHU_qS2_1q9sN4oBLvYHJA"
+  }
+}
