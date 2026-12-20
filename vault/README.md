@@ -26,7 +26,8 @@ The vault itself is the app that asks otari.ai for a key (OAuth with PKCE), so t
 
 - The vault's address is the client ID, and otari.ai sends the window back to `otari.html` on the vault's address.
 - `otari.html` passes the one-time code to the vault that opened the window, and to no other page, then closes.
-- The vault takes the reply only if it carries this sign-in's random state and names `https://otari.ai` as its sender. It then swaps the code for the key, using a secret that never left the vault.
+- Each Otari region signs you in on its own API host, so the vault starts at `https://api.otari.ai`, or at `https://eu.api.otari.ai` when you press *EU account*.
+- The vault takes the reply only if it carries this sign-in's random state and names the host the sign-in started at as its sender. It then swaps the code for the key at that same host, using a secret that never left the vault.
 - The key is kept like a pasted one: for this visit, until you choose *Remember on this device*.
 
 ## What it cannot stop
