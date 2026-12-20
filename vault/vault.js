@@ -375,16 +375,17 @@ function clearDraft() {
 // Connect with Otari. Each sign-in's secret is made ahead, so a click opens the Otari window
 // at once: browsers block a window opened after a wait as a pop-up.
 let otariNext = null;
-let otari = null; // the sign-in waiting in the Otari window: {popup, verifier, state, watch}
+let otari = null; // the sign-in waiting in the Otari window: {popup, verifier, state, issuer, watch}
 
 function prepareOtari() {
   otariSignIn().then((signIn) => { otariNext = signIn; if (page) render(); }, () => {});
 }
 
-function connectOtari() {
+// issuer: the region's sign-in host (OTARI.regions), since an Otari account lives in one region.
+function connectOtari(issuer) {
   const signIn = otariNext;
   if (!signIn || otari || busy) return;
-  const popup = window.open(otariAuthorizeUrl(location.origin, signIn), "agent-customs-otari", "popup,width=520,height=720");
+  const popup = window.open(otariAuthorizeUrl(location.origin, signIn, issuer), "agent-customs-otari", "popup,width=520,height=720");
   if (!popup) {
     say("Your browser blocked the Otari window. Allow pop-ups for this page, then try again.", "warn");
     changed();
@@ -398,7 +399,7 @@ function connectOtari() {
     if (otari.closing) endOtari("Otari sign-in cancelled.");
     else otari.closing = true;
   }, 500);
-  otari = { popup, verifier: signIn.verifier, state: signIn.state, watch };
+  otari = { popup, verifier: signIn.verifier, state: signIn.state, issuer, watch };
   say("");
   changed();
 }
@@ -416,8 +417,8 @@ function endOtari(text = "") {
 
 window.addEventListener("message", (event) => {
   if (!otari || event.source !== otari.popup || event.origin !== location.origin || event.data?.type !== OTARI.reply) return;
-  const { verifier, state } = endOtari();
-  const reply = otariReply(event.data, state);
+  const { verifier, state, issuer } = endOtari();
+  const reply = otariReply(event.data, state, issuer);
   if (!reply.code) {
     say(reply.problem, "warn");
     changed();
@@ -426,7 +427,7 @@ window.addEventListener("message", (event) => {
   run("otari", async () => {
     let key;
     try {
-      key = await otariKey(reply.code, verifier, location.origin);
+      key = await otariKey(reply.code, verifier, location.origin, issuer);
     } catch (error) {
       throw new Error(`Couldn't connect to Otari: ${error.message}. Try again.`);
     }
@@ -447,9 +448,16 @@ function otariRows() {
       el("button", {
         type: "button",
         class: waiting ? "ghost small" : "primary small",
-        onclick: waiting ? () => endOtari("Otari sign-in cancelled.") : connectOtari,
+        onclick: waiting ? () => endOtari("Otari sign-in cancelled.") : () => connectOtari(OTARI.regions.us),
         disabled: !waiting && (!otariNext || !!busy),
       }, waiting ? "Cancel Otari sign-in" : busy === "otari" ? "Connecting…" : "Connect with Otari"),
+      // An Otari account lives in one region, and an EU account signs in at the EU host.
+      !waiting && el("button", {
+        type: "button",
+        class: "ghost small",
+        onclick: () => connectOtari(OTARI.regions.eu),
+        disabled: !otariNext || !!busy,
+      }, "EU account"),
       el("p", { class: "hint" }, waiting
         ? "Finish in the Otari window: sign in, then approve the key."
         : "Sign in to otari.ai and approve a key. You set its spending limit there.")),

@@ -279,8 +279,12 @@ test("Connect with Otari: the vault is the app, and otari.ai sends the visitor b
   assert.equal(signIn.challenge, hashed, "S256: the challenge is the verifier's hash");
   assert.match(signIn.verifier, /^[\w-]{43}$/);
   assert.notEqual((await otariSignIn()).state, signIn.state, "every sign-in has its own state");
-  const url = new URL(otariAuthorizeUrl(vaultOrigin, signIn));
-  assert.equal(url.origin + url.pathname, OTARI.authorize);
+  // Otari's published sign-in addresses (/.well-known/oauth-authorization-server on each host).
+  // otari.ai itself stopped serving them: it answers "wrong_host".
+  assert.deepEqual(OTARI.regions, { us: "https://api.otari.ai", eu: "https://eu.api.otari.ai" });
+  assert.equal(new URL(otariAuthorizeUrl(vaultOrigin, signIn, OTARI.regions.eu)).href.split("?")[0], "https://eu.api.otari.ai/api/v1/oauth/apps/authorize");
+  const url = new URL(otariAuthorizeUrl(vaultOrigin, signIn, OTARI.regions.us));
+  assert.equal(url.origin + url.pathname, "https://api.otari.ai/api/v1/oauth/apps/authorize");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     client_id: vaultOrigin,
     redirect_uri: `${vaultOrigin}/otari.html`,
@@ -294,15 +298,19 @@ test("Connect with Otari: the vault is the app, and otari.ai sends the visitor b
   assert.ok(!url.href.includes(signIn.verifier), "the secret half never goes in an address");
 });
 
-test("an Otari reply counts only with this sign-in's state and otari.ai's name", () => {
-  const ok = { code: "c1", state: "s1", iss: "https://otari.ai" };
-  assert.deepEqual(otariReply(ok, "s1"), { code: "c1" });
-  assert.equal(otariReply({ ...ok, state: "s2" }, "s1").code, undefined, "another sign-in's reply");
-  assert.equal(otariReply({ ...ok, iss: "https://otari.example" }, "s1").code, undefined, "another issuer");
-  assert.equal(otariReply({ ...ok, iss: undefined }, "s1").code, undefined, "no issuer");
-  assert.deepEqual(otariReply({ error: "access_denied", state: "s1" }, "s1"), { problem: "Otari sign-in cancelled." });
-  assert.match(otariReply({ state: "s1" }, "s1").problem, /didn't finish/);
-  assert.match(otariReply(null, "s1").problem, /didn't finish/);
+test("an Otari reply counts only with this sign-in's state and the region it started in", () => {
+  const { us, eu } = OTARI.regions;
+  const ok = { code: "c1", state: "s1", iss: us };
+  assert.deepEqual(otariReply(ok, "s1", us), { code: "c1" });
+  assert.deepEqual(otariReply({ ...ok, iss: eu }, "s1", eu), { code: "c1" }, "an EU sign-in");
+  assert.equal(otariReply({ ...ok, state: "s2" }, "s1", us).code, undefined, "another sign-in's reply");
+  assert.equal(otariReply({ ...ok, iss: eu }, "s1", us).code, undefined, "the other region");
+  assert.equal(otariReply({ ...ok, iss: "https://otari.ai" }, "s1", us).code, undefined, "the old sign-in host");
+  assert.equal(otariReply({ ...ok, iss: "https://otari.example" }, "s1", us).code, undefined, "another issuer");
+  assert.equal(otariReply({ ...ok, iss: undefined }, "s1", us).code, undefined, "no issuer");
+  assert.deepEqual(otariReply({ error: "access_denied", state: "s1" }, "s1", us), { problem: "Otari sign-in cancelled." });
+  assert.match(otariReply({ state: "s1" }, "s1", us).problem, /didn't finish/);
+  assert.match(otariReply(null, "s1", us).problem, /didn't finish/);
 });
 
 test("the vault swaps the one-time code for an Otari key, and nothing else counts as one", async () => {
@@ -312,19 +320,22 @@ test("the vault swaps the one-time code for an Otari key, and nothing else count
     calls.push({ url, init });
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   };
-  assert.equal(await otariKey("c1", "v1", vaultOrigin, answer(200, { access_token: " otk_v1_eu_new " })), "otk_v1_eu_new");
+  const { us, eu } = OTARI.regions;
+  assert.equal(await otariKey("c1", "v1", vaultOrigin, eu, answer(200, { access_token: " otk_v1_eu_new " })), "otk_v1_eu_new");
   const { url, init } = calls[0];
-  assert.equal(url, OTARI.token);
+  assert.equal(url, "https://eu.api.otari.ai/api/v1/oauth/apps/token", "the code goes back to the region that issued it");
   assert.equal(init.method, "POST");
   assert.equal(init.credentials, "omit");
   assert.deepEqual(Object.fromEntries(init.body), {
     grant_type: "authorization_code", client_id: vaultOrigin, redirect_uri: `${vaultOrigin}/otari.html`, code: "c1", code_verifier: "v1",
   });
-  await assert.rejects(otariKey("c1", "v1", vaultOrigin, answer(400, { error: "invalid_grant", error_description: "Code expired." })), { message: "Code expired" });
-  await assert.rejects(otariKey("c1", "v1", vaultOrigin, answer(500, null)), { message: "otari.ai answered 500" });
-  await assert.rejects(otariKey("c1", "v1", vaultOrigin, answer(200, { access_token: "sk-proj-not-otari" })), { message: "otari.ai sent no key" });
-  await assert.rejects(otariKey("c1", "v1", vaultOrigin, answer(200, {})), { message: "otari.ai sent no key" });
-  await assert.rejects(otariKey("c1", "v1", vaultOrigin, async () => { throw new TypeError("offline"); }), { message: "couldn't reach otari.ai" });
+  assert.equal(await otariKey("c1", "v1", vaultOrigin, us, answer(200, { access_token: "otk_v1_us_new" })), "otk_v1_us_new");
+  assert.equal(calls[1].url, "https://api.otari.ai/api/v1/oauth/apps/token");
+  await assert.rejects(otariKey("c1", "v1", vaultOrigin, us, answer(400, { error: "invalid_grant", error_description: "Code expired." })), { message: "Code expired" });
+  await assert.rejects(otariKey("c1", "v1", vaultOrigin, us, answer(500, null)), { message: "otari.ai answered 500" });
+  await assert.rejects(otariKey("c1", "v1", vaultOrigin, us, answer(200, { access_token: "sk-proj-not-otari" })), { message: "otari.ai sent no key" });
+  await assert.rejects(otariKey("c1", "v1", vaultOrigin, us, answer(200, {})), { message: "otari.ai sent no key" });
+  await assert.rejects(otariKey("c1", "v1", vaultOrigin, us, async () => { throw new TypeError("offline"); }), { message: "couldn't reach otari.ai" });
 });
 
 test("the Otari window's page fetches nothing and hands its reply only to a vault on its own address", async () => {

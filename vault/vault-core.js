@@ -145,14 +145,17 @@ export function randomBytes(length) {
 // Connect with Otari: Otari's app sign-in (OAuth with PKCE) gives the vault a key for the
 // visitor's own otari.ai workspace. The vault is the app: its origin is the client ID, and
 // otari.html on the vault receives the reply, so the page never sees the code or the key.
+// Each Otari region signs people in on its own API host, which its reply names as `iss`
+// (https://api.otari.ai/.well-known/oauth-authorization-server). An account lives in one region.
 export const OTARI = {
-  issuer: "https://otari.ai",
-  authorize: "https://otari.ai/api/v1/oauth/apps/authorize",
-  token: "https://otari.ai/api/v1/oauth/apps/token",
+  regions: { us: "https://api.otari.ai", eu: "https://eu.api.otari.ai" },
   limit: "5",
   expiration: "30-days",
   reply: "agent-customs-vault:otari",
 };
+
+/** One of Otari's sign-in steps ("authorize" or "token") on a region's host. */
+export const otariEndpoint = (issuer, step) => `${issuer}/api/v1/oauth/apps/${step}`;
 
 export const otariRedirect = (vaultOrigin) => `${vaultOrigin}/otari.html`;
 
@@ -167,9 +170,9 @@ export async function otariSignIn() {
   return { verifier, challenge, state: base64Url(randomBytes(16)) };
 }
 
-/** Where the Otari window starts: otari.ai's consent screen, with a suggested spending limit. */
-export function otariAuthorizeUrl(vaultOrigin, { challenge, state }) {
-  const url = new URL(OTARI.authorize);
+/** Where the Otari window starts: the region's sign-in, which sends the visitor on to otari.ai's consent screen with a suggested spending limit. */
+export function otariAuthorizeUrl(vaultOrigin, { challenge, state }, issuer) {
+  const url = new URL(otariEndpoint(issuer, "authorize"));
   url.search = new URLSearchParams({
     client_id: vaultOrigin,
     redirect_uri: otariRedirect(vaultOrigin),
@@ -183,21 +186,21 @@ export function otariAuthorizeUrl(vaultOrigin, { challenge, state }) {
   return url.href;
 }
 
-/** Check the reply otari.html passes on. {code}, or {problem} for the visitor. */
-export function otariReply(reply, state) {
+/** Check the reply otari.html passes on, against the region the sign-in started in. {code}, or {problem} for the visitor. */
+export function otariReply(reply, state, issuer) {
   if (!reply?.code) {
     return { problem: reply?.error === "access_denied" ? "Otari sign-in cancelled." : "The Otari sign-in didn't finish. Try again." };
   }
   if (reply.state !== state) return { problem: "Couldn't connect to Otari: the reply didn't match this sign-in. Try again." };
-  if (reply.iss !== OTARI.issuer) return { problem: "Couldn't connect to Otari: the reply didn't come from otari.ai. Try again." };
+  if (reply.iss !== issuer) return { problem: "Couldn't connect to Otari: the reply didn't come from otari.ai. Try again." };
   return { code: reply.code };
 }
 
-/** Swap the one-time code for the key. Throws an Error with a reason in a few plain words. */
-export async function otariKey(code, verifier, vaultOrigin, fetchImpl = fetch) {
+/** Swap the one-time code for the key at the region that issued it. Throws an Error with a reason in a few plain words. */
+export async function otariKey(code, verifier, vaultOrigin, issuer, fetchImpl = fetch) {
   let response;
   try {
-    response = await fetchImpl(OTARI.token, {
+    response = await fetchImpl(otariEndpoint(issuer, "token"), {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "authorization_code", client_id: vaultOrigin, redirect_uri: otariRedirect(vaultOrigin), code, code_verifier: verifier }),

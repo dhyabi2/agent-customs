@@ -46,8 +46,11 @@ const OTARI_STAND_IN = `(() => {
     sessionStorage.setItem("otari-stand-in", JSON.stringify(all));
   };
   const open = window.open;
+  // Each region signs people in on its own API host, and its reply names that host as iss.
+  const regions = ["https://api.otari.ai", "https://eu.api.otari.ai"];
   window.open = function (url, name, features) {
-    if (!String(url).startsWith("https://otari.ai/")) return open.apply(this, arguments);
+    const host = regions.find((h) => String(url).startsWith(h + "/api/v1/oauth/apps/authorize?"));
+    if (!host) return open.apply(this, arguments);
     const popup = open.call(window, "about:blank", name, features);
     if (!popup) return null;
     log({ open: String(url) });
@@ -57,7 +60,7 @@ const OTARI_STAND_IN = `(() => {
       if (mode === "close") { popup.close(); return; }
       const answer = {
         state: mode === "other-state" ? "not-this-sign-in" : asked.get("state"),
-        iss: mode === "other-issuer" ? "https://otari.example" : "https://otari.ai",
+        iss: mode === "other-issuer" ? "https://otari.example" : host,
       };
       if (mode === "deny") answer.error = "access_denied";
       else answer.code = "stand-in-code";
@@ -71,11 +74,11 @@ const OTARI_STAND_IN = `(() => {
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   window.fetch = async function (input, init = {}) {
     const url = String(input instanceof Request ? input.url : input);
-    if (!["https://otari.ai/", "https://api.otari.ai/", "https://eu.api.otari.ai/"].some((start) => url.startsWith(start))) return realFetch.apply(this, arguments);
+    if (!regions.some((h) => url.startsWith(h + "/"))) return realFetch.apply(this, arguments);
     const headers = new Headers(init.headers || {});
     const body = init.body ? String(init.body) : "";
     log({ fetch: url, method: init.method || "GET", auth: headers.get("Authorization") || "", body: url.endsWith("/token") ? body : "" });
-    if (url === "https://otari.ai/api/v1/oauth/apps/token") {
+    if (regions.some((h) => url === h + "/api/v1/oauth/apps/token")) {
       return new URLSearchParams(body).get("code") === "stand-in-code"
         ? json({ access_token: ${JSON.stringify(OTARI_KEY)}, token_type: "Bearer" })
         : json({ error: "invalid_grant", error_description: "Unknown code." }, 400);
@@ -380,13 +383,18 @@ try {
   const usingOtari = await b.evaluate("document.querySelector('#mp-current').textContent");
   check(/Using .+ on Otari\. Your key is kept for this visit only/.test(usingOtari), "after approving, the officer uses the new Otari key at once", usingOtari);
   const otariLog = JSON.parse(await inVault("sessionStorage.getItem('otari-stand-in') || '[]'"));
-  const asked = new URL(otariLog.filter((e) => e.open).at(-1).open).searchParams;
-  const swap = new URLSearchParams(otariLog.find((e) => e.fetch?.endsWith("/token")).body);
+  const opened = new URL(otariLog.filter((e) => e.open).at(-1).open);
+  const asked = opened.searchParams;
+  const swapped = otariLog.find((e) => e.fetch?.endsWith("/token"));
+  const swap = new URLSearchParams(swapped.body);
+  check(opened.origin === "https://api.otari.ai" && swapped.fetch === "https://api.otari.ai/api/v1/oauth/apps/token",
+    "Connect with Otari signs in at Otari's API host, and swaps the code there", `${opened.origin} / ${swapped.fetch}`);
   check(asked.get("client_id") === VAULT_ORIGIN && asked.get("redirect_uri") === `${VAULT_ORIGIN}/otari.html` && asked.get("code_challenge_method") === "S256",
     "otari.ai is asked for a key for the vault, and sends the visitor back to the vault", `${asked.get("client_id")} → ${asked.get("redirect_uri")}`);
   check(createHash("sha256").update(swap.get("code_verifier")).digest("base64url") === asked.get("code_challenge") && swap.get("code") === "stand-in-code",
     "the code is swapped with the secret that matches the challenge");
-  const otariApi = otariLog.filter((e) => e.fetch?.startsWith("https://api.otari.ai/api/v1/"));
+  // The code swap is on the same host and sends no key; every other call there must carry it.
+  const otariApi = otariLog.filter((e) => e.fetch?.startsWith("https://api.otari.ai/api/v1/") && !e.fetch.endsWith("/oauth/apps/token"));
   check(otariApi.length > 0 && otariApi.every((e) => e.auth === `Bearer ${OTARI_KEY}`), "the new key is used only at Otari's own address", otariApi.map((e) => e.fetch.split("/").pop()).join(", "));
   check(!(await b.evaluate(pageStorage)).includes(OTARI_KEY) && (await keyHeld()), "the page never holds the Otari key; the vault does");
   const stillOpen = await otariWindows();
