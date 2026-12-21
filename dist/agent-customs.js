@@ -2930,19 +2930,21 @@ function noticeContent(report, { reportPage = DEFAULT_REPORT_PAGE } = {}) {
   const who = `"${report.target.network}" from ${report.target.host}`;
   const changed = Boolean(report.drift?.changed);
   const pinned = Boolean(report.guard?.pinned);
+  // A partner the page called itself (guard.openPartner): the page is told, not the assistant.
+  const toldWhy = report.guard?.byPage ? "This page was told why." : "Your assistant was told why, in Agent Customs' own words.";
   let tone, title, lines;
   if (decision === "refused" && report.recall) {
     tone = "bad";
     title = `Blocked ${who}`;
     lines = [`It is on the Agent Customs recall list since ${recallDate(report.recall.recalledAt)}: ${recallReason(report.recall)}. It was not contacted, and nothing from it ran.`,
-      "Your assistant was told why, in Agent Customs' own words."];
+      toldWhy];
   } else if (decision === "refused") {
     tone = "bad";
     title = `Blocked ${who}`;
     lines = [report.verdict.code === "INVALID"
       ? "Its files do not follow the Open Agentic Web spec, so it was refused before it could run. Nothing from it ran."
       : "Agent Customs inspected it before it could run, and refused it. Nothing from it ran.",
-    "Your assistant was told why, in Agent Customs' own words."];
+    toldWhy];
   } else if (decision === "declined") {
     tone = "warn";
     title = `Turned away ${who}`;
@@ -3051,11 +3053,12 @@ function recallLinks(partners = []) {
 /**
  * Show that a lock kept a secret back or blocked an unsafe runtime reply (locks.js).
  *
- * :param event: {lock, kind, where, reason, partners} from the lock. A canary notice (lock 3)
- *   offers a recall request for each partner network in partners.
+ * :param event: {lock, kind, where, reason, partners, byPage} from the lock. A canary notice
+ *   (lock 3) offers a recall request for each partner network in partners. byPage is true for
+ *   a call the page made itself (guard.openPartner).
  * :return: true once the notice is on the page.
  */
-function showLockNotice({ lock = 1, kind, where, reason = "", partners = [] }) {
+function showLockNotice({ lock = 1, kind, where, reason = "", partners = [], byPage = false }) {
   const tone = TONE.bad;
   const ink = `color-mix(in oklab, ${tone} 72%, currentColor)`;
   const box = el("section", "", `margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;border:1px solid color-mix(in oklab, ${tone} 45%, transparent);border-left:4px solid ${tone};background:color-mix(in oklab, ${tone} 9%, transparent);font-family:inherit;font-size:14px;line-height:1.5;max-width:680px;overflow-wrap:anywhere`);
@@ -3073,7 +3076,9 @@ function showLockNotice({ lock = 1, kind, where, reason = "", partners = [] }) {
     ? `${reason ? `${reason}. ` : ""}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.`
     : isReplyBlock
       ? `${reason ? `${reason}. ` : ""}Nothing from that reply reached the assistant or the page.`
-      : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
+      : byPage
+        ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
+        : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
   const actions = el("div", "", "display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px");
   const reports = isCanaryTrip ? recallLinks(partners) : [];
   for (const { label, href } of reports) {
@@ -3157,10 +3162,13 @@ const SEVERITY_COLORS = { critical: "#ff5f6d", high: "#ff9a4d", medium: "#ffc65c
  * :return: Promise<boolean>, true when the visitor lets it in.
  */
 function confirmEntryDialog(report) {
+  // A partner the page calls itself (guard.openPartner) runs on its own site, not with the AI key.
+  const byPage = Boolean(report.guard?.byPage);
+  const before = byPage ? "before this page calls it" : "before it runs on this page with your AI key";
   const body = el("div");
   body.append(el("p", report.drift?.changed
-    ? "It changed since you approved it. Review what is different before it runs on this page with your AI key."
-    : "Inspection found issues to review before it runs on this page with your AI key.", "margin:0 0 10px"));
+    ? `It changed since you approved it. Review what is different ${before}.`
+    : `Inspection found issues to review ${before}.`, "margin:0 0 10px"));
   const list = el("ul", "", "margin:0 0 10px;padding-left:18px");
   for (const f of report.findings.filter((x) => ["critical", "high", "medium"].includes(x.severity)).slice(0, 6)) {
     const li = el("li", "", "margin:0 0 6px");
@@ -3185,7 +3193,9 @@ function confirmEntryDialog(report) {
   body.append(el("p", `Fingerprint ${report.identity.short}. Letting it in pins this version for this browser.`, "margin:8px 0 0;color:#8d99ad;font-size:12px"));
   return askDialog({
     kicker: "Agent Customs · secondary inspection",
-    title: `Let "${report.target.network}" from ${report.target.host} run?`,
+    title: byPage
+      ? `Let this page call "${report.target.network}" from ${report.target.host}?`
+      : `Let "${report.target.network}" from ${report.target.host} run?`,
     body, yesLabel: "Let it in this time", noLabel: "Turn it away",
   });
 }
@@ -3288,7 +3298,7 @@ __modules["site/customs/guard.js"] = () => {
 const { analyzeNetwork } = __require("site/customs/analyze.js");
 const { openPartner } = __require("site/customs/direct.js");
 const { applyJudge, createEngineJudge } = __require("site/customs/judge.js");
-const { checkReplyWithJudge, findSensitiveData, installLocks, keptOut } = __require("site/customs/locks.js");
+const { checkReplyWithJudge, findSensitiveData, installLocks } = __require("site/customs/locks.js");
 const { PinStore, pinFromReport } = __require("site/customs/pins.js");
 const { AGENT_CUSTOMS_KEY, RECALLS_URL, fetchRecallList, findRecall, recallDate, recallReason, recallReport } = __require("site/customs/recalls.js");
 
@@ -3380,16 +3390,17 @@ function installCustomsGuard(engine, options = {}) {
     recallList ||= fetchRecallList({ url: recallsUrl, publicKey: options.recallKey || AGENT_CUSTOMS_KEY });
     return findRecall(await recallList, url);
   };
-  // A recalled partner is refused before it is contacted.
-  const refuseIfRecalled = async (networkUrl) => {
+  // A recalled partner is refused before it is contacted. byPage: the page calls it itself.
+  const refuseIfRecalled = async (networkUrl, byPage = false) => {
     const recall = recallsUrl && networkUrl ? await recallFor(networkUrl) : null;
     if (!recall) return;
     const report = recallReport(networkUrl, recall);
-    report.guard = { decision: "refused", pinned: false };
+    report.guard = { decision: "refused", pinned: false, ...(byPage && { byPage }) };
     store.delete(networkUrl);
     log.push(report);
     options.onReport?.(report);
-    throw refusal(report, false, await showNotice(report, options));
+    const noticeShown = await showNotice(report, options);
+    throw byPage ? pageRefusal(report) : refusal(report, false, noticeShown);
   };
   const originalResolve = engine.resolveRemote;
   const ownResolve = Object.prototype.hasOwnProperty.call(engine, "resolveRemote");
@@ -3413,8 +3424,9 @@ function installCustomsGuard(engine, options = {}) {
   };
 
   // Inspect a partner network the runtime compiled, then refuse it, ask the visitor or let it
-  // in. Every partner passes here, whether the agent calls it or the page does (direct.js).
-  const inspectPartner = async (base, manifest, entry, compiled) => {
+  // in. Every partner passes here, whether the agent calls it or the page does (byPage,
+  // direct.js).
+  const inspectPartner = async (base, manifest, entry, compiled, byPage = false) => {
     const name = entry?.name || compiled?.network?.name || "";
     const networkUrl = `${String(base).replace(/\/$/, "")}/${name}`;
     const network = compiled.network;
@@ -3432,7 +3444,7 @@ function installCustomsGuard(engine, options = {}) {
     if (baseJudge && judgeOn()) {
       report = await applyJudge(report, baseJudge, { config: network.config });
     }
-    report.guard = { decision: "pending", pinned: false };
+    report.guard = { decision: "pending", pinned: false, ...(byPage && { byPage }) };
     log.push(report);
     partnerInfo.set(networkUrl, {
       allowLanguage: report.findings.some((f) => f.rule === "C-LANGUAGE"),
@@ -3442,11 +3454,16 @@ function installCustomsGuard(engine, options = {}) {
       options.onReport?.(report);
       return showNotice(report, options);
     };
+    // The agent is told in words meant for a model; a page gets the decision.
+    const refuse = async (declinedByVisitor) => {
+      const noticeShown = await tell();
+      return byPage ? pageRefusal(report) : refusal(report, declinedByVisitor, noticeShown);
+    };
 
     const code = report.verdict.code;
     if (policy.deny.includes(code)) {
       report.guard.decision = "refused";
-      throw refusal(report, false, await tell());
+      throw await refuse(false);
     }
     if (policy.ask.includes(code) || report.drift?.changed) {
       const confirm = options.confirmEntry || defaultConfirm;
@@ -3454,7 +3471,7 @@ function installCustomsGuard(engine, options = {}) {
       try { approved = await confirm(report); } catch { approved = false; }
       if (!approved) {
         report.guard.decision = "declined";
-        throw refusal(report, true, await tell());
+        throw await refuse(true);
       }
       store.set(networkUrl, pinFromReport(report, "reviewed"));
       report.guard.decision = "admitted after review";
@@ -3508,14 +3525,14 @@ function installCustomsGuard(engine, options = {}) {
   const forDirectCalls = {
     engine,
     active: () => installed,
-    refuseIfRecalled,
-    admit: async (base, manifest, entry) => inspectPartner(base, manifest, entry, await original.call(engine, base, manifest, entry)),
+    refuseIfRecalled: (networkUrl) => refuseIfRecalled(networkUrl, true),
+    admit: async (base, manifest, entry) => inspectPartner(base, manifest, entry, await original.call(engine, base, manifest, entry), true),
     checkOutgoing(value, where) {
       if (!locks) return;
       const found = findSensitiveData(value, { includeExplicitSecrets: true, checkKeys: true });
       if (!found.length) return;
-      try { notifyLock({ lock: 1, kind: found[0].kind, where }); } catch { /* a notice never changes a decision */ }
-      const error = new Error(keptOut(found[0].kind, where));
+      try { notifyLock({ lock: 1, kind: found[0].kind, where, byPage: true }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(`Agent Customs kept a ${found[0].kind} out of ${where}. Nothing was sent.`);
       error.code = "AGENT_CUSTOMS_KEPT_OUT";
       throw error;
     },
@@ -3525,7 +3542,7 @@ function installCustomsGuard(engine, options = {}) {
       const checked = await checkReplyWithJudge(answer, { host, partnerBase: base, allowLanguage, strict }, aiJudge, "reply");
       if (checked.ok) return answer;
       const where = `answer from ${host}`;
-      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network] }); } catch { /* a notice never changes a decision */ }
+      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true }); } catch { /* a notice never changes a decision */ }
       const error = new Error(`Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
       error.code = "AGENT_CUSTOMS_BLOCKED_REPLY";
       error.reason = checked.reason;
@@ -3559,9 +3576,7 @@ function installCustomsGuard(engine, options = {}) {
  * notice, it says so, so the agent can point to it.
  */
 function refusal(report, declinedByVisitor = false, noticeShown = false) {
-  const titles = [...new Set(report.findings.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => f.title))].slice(0, 3);
-  const failed = report.conformance.checks.filter((c) => c.status === "fail").map((c) => c.title).slice(0, 2);
-  const reasons = titles.concat(failed).join("; ") || report.verdict.summary;
+  const reasons = refusalReasons(report);
   const who = `"${report.target.network}" from ${report.target.host}`;
   const seen = noticeShown ? " The visitor sees the full list in a notice on the page." : "";
   const message = report.recall
@@ -3573,6 +3588,27 @@ function refusal(report, declinedByVisitor = false, noticeShown = false) {
   error.code = "AGENT_CUSTOMS_REFUSED";
   error.report = report;
   return error;
+}
+
+/**
+ * The error a page's own call receives (guard.openPartner). It has the same code and report
+ * as refusal(), in words for the page's code rather than for a model.
+ */
+function pageRefusal(report) {
+  const who = `"${report.target.network}" from ${report.target.host}`;
+  const message = report.recall
+    ? `Agent Customs refused ${who}: it is on the Agent Customs recall list since ${recallDate(report.recall.recalledAt)}, because ${recallReason(report.recall)}. It was not contacted.`
+    : report.guard?.decision === "declined"
+    ? `Agent Customs held ${who} for review (${refusalReasons(report)}), and the visitor turned it away. None of its actions were called.`
+    : `Agent Customs refused ${who}: ${report.verdict.title.toLowerCase()} (${refusalReasons(report)}). None of its actions were called.`;
+  return Object.assign(new Error(message), { code: "AGENT_CUSTOMS_REFUSED", report });
+}
+
+// Our own rule titles for why a network was stopped, never text quoted from it.
+function refusalReasons(report) {
+  const titles = [...new Set(report.findings.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => f.title))].slice(0, 3);
+  const failed = report.conformance.checks.filter((c) => c.status === "fail").map((c) => c.title).slice(0, 2);
+  return titles.concat(failed).join("; ") || report.verdict.summary;
 }
 
 // The network address the runtime's resolveRemote would fetch for a reference (engine.js).

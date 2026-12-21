@@ -35,7 +35,7 @@
 import { analyzeNetwork } from "./analyze.js";
 import { openPartner } from "./direct.js";
 import { applyJudge, createEngineJudge } from "./judge.js";
-import { checkReplyWithJudge, findSensitiveData, installLocks, keptOut } from "./locks.js";
+import { checkReplyWithJudge, findSensitiveData, installLocks } from "./locks.js";
 import { PinStore, pinFromReport } from "./pins.js";
 import { AGENT_CUSTOMS_KEY, RECALLS_URL, fetchRecallList, findRecall, recallDate, recallReason, recallReport } from "./recalls.js";
 
@@ -127,16 +127,17 @@ export function installCustomsGuard(engine, options = {}) {
     recallList ||= fetchRecallList({ url: recallsUrl, publicKey: options.recallKey || AGENT_CUSTOMS_KEY });
     return findRecall(await recallList, url);
   };
-  // A recalled partner is refused before it is contacted.
-  const refuseIfRecalled = async (networkUrl) => {
+  // A recalled partner is refused before it is contacted. byPage: the page calls it itself.
+  const refuseIfRecalled = async (networkUrl, byPage = false) => {
     const recall = recallsUrl && networkUrl ? await recallFor(networkUrl) : null;
     if (!recall) return;
     const report = recallReport(networkUrl, recall);
-    report.guard = { decision: "refused", pinned: false };
+    report.guard = { decision: "refused", pinned: false, ...(byPage && { byPage }) };
     store.delete(networkUrl);
     log.push(report);
     options.onReport?.(report);
-    throw refusal(report, false, await showNotice(report, options));
+    const noticeShown = await showNotice(report, options);
+    throw byPage ? pageRefusal(report) : refusal(report, false, noticeShown);
   };
   const originalResolve = engine.resolveRemote;
   const ownResolve = Object.prototype.hasOwnProperty.call(engine, "resolveRemote");
@@ -160,8 +161,9 @@ export function installCustomsGuard(engine, options = {}) {
   };
 
   // Inspect a partner network the runtime compiled, then refuse it, ask the visitor or let it
-  // in. Every partner passes here, whether the agent calls it or the page does (direct.js).
-  const inspectPartner = async (base, manifest, entry, compiled) => {
+  // in. Every partner passes here, whether the agent calls it or the page does (byPage,
+  // direct.js).
+  const inspectPartner = async (base, manifest, entry, compiled, byPage = false) => {
     const name = entry?.name || compiled?.network?.name || "";
     const networkUrl = `${String(base).replace(/\/$/, "")}/${name}`;
     const network = compiled.network;
@@ -179,7 +181,7 @@ export function installCustomsGuard(engine, options = {}) {
     if (baseJudge && judgeOn()) {
       report = await applyJudge(report, baseJudge, { config: network.config });
     }
-    report.guard = { decision: "pending", pinned: false };
+    report.guard = { decision: "pending", pinned: false, ...(byPage && { byPage }) };
     log.push(report);
     partnerInfo.set(networkUrl, {
       allowLanguage: report.findings.some((f) => f.rule === "C-LANGUAGE"),
@@ -189,11 +191,16 @@ export function installCustomsGuard(engine, options = {}) {
       options.onReport?.(report);
       return showNotice(report, options);
     };
+    // The agent is told in words meant for a model; a page gets the decision.
+    const refuse = async (declinedByVisitor) => {
+      const noticeShown = await tell();
+      return byPage ? pageRefusal(report) : refusal(report, declinedByVisitor, noticeShown);
+    };
 
     const code = report.verdict.code;
     if (policy.deny.includes(code)) {
       report.guard.decision = "refused";
-      throw refusal(report, false, await tell());
+      throw await refuse(false);
     }
     if (policy.ask.includes(code) || report.drift?.changed) {
       const confirm = options.confirmEntry || defaultConfirm;
@@ -201,7 +208,7 @@ export function installCustomsGuard(engine, options = {}) {
       try { approved = await confirm(report); } catch { approved = false; }
       if (!approved) {
         report.guard.decision = "declined";
-        throw refusal(report, true, await tell());
+        throw await refuse(true);
       }
       store.set(networkUrl, pinFromReport(report, "reviewed"));
       report.guard.decision = "admitted after review";
@@ -255,14 +262,14 @@ export function installCustomsGuard(engine, options = {}) {
   const forDirectCalls = {
     engine,
     active: () => installed,
-    refuseIfRecalled,
-    admit: async (base, manifest, entry) => inspectPartner(base, manifest, entry, await original.call(engine, base, manifest, entry)),
+    refuseIfRecalled: (networkUrl) => refuseIfRecalled(networkUrl, true),
+    admit: async (base, manifest, entry) => inspectPartner(base, manifest, entry, await original.call(engine, base, manifest, entry), true),
     checkOutgoing(value, where) {
       if (!locks) return;
       const found = findSensitiveData(value, { includeExplicitSecrets: true, checkKeys: true });
       if (!found.length) return;
-      try { notifyLock({ lock: 1, kind: found[0].kind, where }); } catch { /* a notice never changes a decision */ }
-      const error = new Error(keptOut(found[0].kind, where));
+      try { notifyLock({ lock: 1, kind: found[0].kind, where, byPage: true }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(`Agent Customs kept a ${found[0].kind} out of ${where}. Nothing was sent.`);
       error.code = "AGENT_CUSTOMS_KEPT_OUT";
       throw error;
     },
@@ -272,7 +279,7 @@ export function installCustomsGuard(engine, options = {}) {
       const checked = await checkReplyWithJudge(answer, { host, partnerBase: base, allowLanguage, strict }, aiJudge, "reply");
       if (checked.ok) return answer;
       const where = `answer from ${host}`;
-      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network] }); } catch { /* a notice never changes a decision */ }
+      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true }); } catch { /* a notice never changes a decision */ }
       const error = new Error(`Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
       error.code = "AGENT_CUSTOMS_BLOCKED_REPLY";
       error.reason = checked.reason;
@@ -306,9 +313,7 @@ export function installCustomsGuard(engine, options = {}) {
  * notice, it says so, so the agent can point to it.
  */
 export function refusal(report, declinedByVisitor = false, noticeShown = false) {
-  const titles = [...new Set(report.findings.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => f.title))].slice(0, 3);
-  const failed = report.conformance.checks.filter((c) => c.status === "fail").map((c) => c.title).slice(0, 2);
-  const reasons = titles.concat(failed).join("; ") || report.verdict.summary;
+  const reasons = refusalReasons(report);
   const who = `"${report.target.network}" from ${report.target.host}`;
   const seen = noticeShown ? " The visitor sees the full list in a notice on the page." : "";
   const message = report.recall
@@ -320,6 +325,27 @@ export function refusal(report, declinedByVisitor = false, noticeShown = false) 
   error.code = "AGENT_CUSTOMS_REFUSED";
   error.report = report;
   return error;
+}
+
+/**
+ * The error a page's own call receives (guard.openPartner). It has the same code and report
+ * as refusal(), in words for the page's code rather than for a model.
+ */
+function pageRefusal(report) {
+  const who = `"${report.target.network}" from ${report.target.host}`;
+  const message = report.recall
+    ? `Agent Customs refused ${who}: it is on the Agent Customs recall list since ${recallDate(report.recall.recalledAt)}, because ${recallReason(report.recall)}. It was not contacted.`
+    : report.guard?.decision === "declined"
+    ? `Agent Customs held ${who} for review (${refusalReasons(report)}), and the visitor turned it away. None of its actions were called.`
+    : `Agent Customs refused ${who}: ${report.verdict.title.toLowerCase()} (${refusalReasons(report)}). None of its actions were called.`;
+  return Object.assign(new Error(message), { code: "AGENT_CUSTOMS_REFUSED", report });
+}
+
+// Our own rule titles for why a network was stopped, never text quoted from it.
+function refusalReasons(report) {
+  const titles = [...new Set(report.findings.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => f.title))].slice(0, 3);
+  const failed = report.conformance.checks.filter((c) => c.status === "fail").map((c) => c.title).slice(0, 2);
+  return titles.concat(failed).join("; ") || report.verdict.summary;
 }
 
 // The network address the runtime's resolveRemote would fetch for a reference (engine.js).

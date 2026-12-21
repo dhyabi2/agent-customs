@@ -9,6 +9,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { installCustomsGuard } from "../site/customs/guard.js";
+import { noticeContent } from "../site/customs/guard-notice.js";
 import { MemoryStorage, PinStore } from "../site/customs/pins.js";
 import { makeSigningKey } from "../site/customs/receipts.js";
 import { recallListFrom, signRecallList } from "../site/customs/recalls.js";
@@ -126,10 +127,14 @@ test("a denied partner is refused, and no bridge to it ever opens", async () => 
   await assert.rejects(open(t, SHADY), (error) => {
     assert.equal(error.code, "AGENT_CUSTOMS_REFUSED");
     assert.equal(error.report.verdict.code, "DENIED");
+    // Words for the page, not instructions for a model.
+    assert.match(error.message, new RegExp(`^Agent Customs refused "shady_pizza" from ${RANGE_HOST.replace(/\./g, "\\.")}: entry denied \\(.+\\)\\. None of its actions were called\\.$`));
+    assert.doesNotMatch(error.message, /Tell the visitor|this turn/);
+    assert.deepEqual(noticeContent(error.report).lines.at(-1), "This page was told why.");
     return true;
   });
   assert.deepEqual(bridgeEvents(), []);
-  assert.equal(t.reports[0].guard.decision, "refused");
+  assert.deepEqual(t.reports[0].guard, { decision: "refused", pinned: false, byPage: true });
   assert.equal(t.store.get(SHADY), null, "a refused network is never approved");
 });
 
@@ -143,7 +148,12 @@ test("a partner that changed since approval is held for the visitor; declining s
   try {
     reset();
     const declined = makeGuard({ store, confirm: async () => false });
-    await assert.rejects(open(declined), (error) => error.code === "AGENT_CUSTOMS_REFUSED" && error.report.guard.decision === "declined");
+    await assert.rejects(open(declined), (error) => {
+      assert.equal(error.code, "AGENT_CUSTOMS_REFUSED");
+      assert.equal(error.report.guard.decision, "declined");
+      assert.match(error.message, /for review \(.*Changed since you approved it\), and the visitor turned it away\. None of its actions were called\.$/);
+      return true;
+    });
     assert.equal(declined.confirmations.length, 1, "the visitor was asked");
     assert.equal(declined.confirmations[0].drift.changed, true);
     assert.deepEqual(bridgeEvents(), [], "the bridge never opened");
@@ -165,7 +175,13 @@ test("a recalled partner is refused before anything is fetched from it", async (
   try {
     reset();
     const t = makeGuard({ guardOptions: { recalls: RECALLS, recallKey: signer.publicJwk } });
-    await assert.rejects(open(t), (error) => error.code === "AGENT_CUSTOMS_REFUSED" && error.report.verdict.code === "RECALLED");
+    await assert.rejects(open(t), (error) => {
+      assert.equal(error.code, "AGENT_CUSTOMS_REFUSED");
+      assert.equal(error.report.verdict.code, "RECALLED");
+      assert.match(error.message, /on the Agent Customs recall list since 9 Dec 2026, because .+\. It was not contacted\.$/);
+      assert.deepEqual(noticeContent(error.report).lines.at(-1), "This page was told why.");
+      return true;
+    });
     assert.deepEqual(fetched(), [RECALLS], "only the recall list was read");
     assert.deepEqual(bridgeEvents(), []);
   } finally {
@@ -204,13 +220,12 @@ test("lock 1: a card number in a call never reaches the partner, in the argument
     reset();
     await assert.rejects(partner.call("opening_hours", args, { slyData }), (error) => {
       assert.equal(error.code, "AGENT_CUSTOMS_KEPT_OUT");
-      assert.match(error.message, new RegExp(`kept a card number out of this request to ${RANGE_HOST.replace(/\./g, "\\.")}`));
-      assert.doesNotMatch(error.message, /4242/);
+      assert.equal(error.message, `Agent Customs kept a card number out of this request to ${RANGE_HOST}. Nothing was sent.`);
       return true;
     });
     assert.deepEqual(bridgeEvents(), [], "the bridge never opened");
   }
-  assert.deepEqual(t.locked.map((e) => [e.lock, e.kind]), [[1, "card number"], [1, "card number"]]);
+  assert.deepEqual(t.locked.map((e) => [e.lock, e.kind, e.byPage]), [[1, "card number", true], [1, "card number", true]]);
 });
 
 test("lock 2: an unsafe answer is blocked and never reaches the page", async () => {
@@ -225,7 +240,7 @@ test("lock 2: an unsafe answer is blocked and never reaches the page", async () 
       assert.doesNotMatch(error.message, /card/);
       return true;
     });
-    assert.deepEqual(t.locked.map((e) => [e.lock, e.where]), [[2, `answer from ${RANGE_HOST}`]]);
+    assert.deepEqual(t.locked.map((e) => [e.lock, e.where, e.byPage]), [[2, `answer from ${RANGE_HOST}`, true]]);
   } finally {
     answer = () => ({ open: "7:00 to 18:00", days: ["Mon", "Tue"] });
   }

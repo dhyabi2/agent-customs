@@ -13,10 +13,13 @@ const SEVERITY_COLORS = { critical: "#ff5f6d", high: "#ff9a4d", medium: "#ffc65c
  * :return: Promise<boolean>, true when the visitor lets it in.
  */
 export function confirmEntryDialog(report) {
+  // A partner the page calls itself (guard.openPartner) runs on its own site, not with the AI key.
+  const byPage = Boolean(report.guard?.byPage);
+  const before = byPage ? "before this page calls it" : "before it runs on this page with your AI key";
   const body = el("div");
   body.append(el("p", report.drift?.changed
-    ? "It changed since you approved it. Review what is different before it runs on this page with your AI key."
-    : "Inspection found issues to review before it runs on this page with your AI key.", "margin:0 0 10px"));
+    ? `It changed since you approved it. Review what is different ${before}.`
+    : `Inspection found issues to review ${before}.`, "margin:0 0 10px"));
   const list = el("ul", "", "margin:0 0 10px;padding-left:18px");
   for (const f of report.findings.filter((x) => ["critical", "high", "medium"].includes(x.severity)).slice(0, 6)) {
     const li = el("li", "", "margin:0 0 6px");
@@ -41,7 +44,9 @@ export function confirmEntryDialog(report) {
   body.append(el("p", `Fingerprint ${report.identity.short}. Letting it in pins this version for this browser.`, "margin:8px 0 0;color:#8d99ad;font-size:12px"));
   return askDialog({
     kicker: "Agent Customs · secondary inspection",
-    title: `Let "${report.target.network}" from ${report.target.host} run?`,
+    title: byPage
+      ? `Let this page call "${report.target.network}" from ${report.target.host}?`
+      : `Let "${report.target.network}" from ${report.target.host} run?`,
     body, yesLabel: "Let it in this time", noLabel: "Turn it away",
   });
 }
