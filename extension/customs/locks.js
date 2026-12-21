@@ -507,7 +507,13 @@ function wrapSafeBlock(reply, host, reason, partnerBase = "") {
   return msg;
 }
 
-async function checkReplyWithJudge(reply, opts, aiJudge, kind = "reply") {
+/**
+ * checkPartnerReply, then, when the AI double-check is on and the rules passed the reply, the
+ * site's AI reads it too. It can only block.
+ *
+ * :return: As checkPartnerReply.
+ */
+export async function checkReplyWithJudge(reply, opts, aiJudge, kind = "reply") {
   const checked = checkPartnerReply(reply, opts);
   if (!checked.ok || typeof aiJudge !== "function") return checked;
   const text = collectReplyStrings(reply).join("\n");

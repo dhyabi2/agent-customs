@@ -82,8 +82,8 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 
 ```html
 <script type="module"
-  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.2/dist/agent-customs.js"
-  integrity="sha384-3qABDe3gTjgTwn/MJSWQFbniIlF+SxQe5Ru4gqYve0Z6/v9EGfL9EJm2YC6EOxdg"
+  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/dist/agent-customs.js"
+  integrity="sha384-Uuvk1ZddrX6qf/WhoVJm3kmkxcg35gD0W5kFC6+rwybFLHGhrkt4ebBd5fJBMFpa"
   crossorigin="anonymous"></script>
 ```
 
@@ -96,7 +96,7 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 ```js
 // At the very top of site.js
 import { installCustomsGuard }
-  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.2/site/customs/guard.js";
+  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -197,10 +197,10 @@ Each way to add the guard, step by step. All of them work with any site built wi
 **1. One line (easiest).** Paste this into your page, above your other `<script>` tags. The guard switches itself on when your assistant starts.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.2/dist/agent-customs.js" integrity="sha384-3qABDe3gTjgTwn/MJSWQFbniIlF+SxQe5Ru4gqYve0Z6/v9EGfL9EJm2YC6EOxdg" crossorigin="anonymous"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/dist/agent-customs.js" integrity="sha384-Uuvk1ZddrX6qf/WhoVJm3kmkxcg35gD0W5kFC6+rwybFLHGhrkt4ebBd5fJBMFpa" crossorigin="anonymous"></script>
 ```
 
-`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.3.2` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
+`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.4.0` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
 
 On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guard) under the install steps shows where the code goes, for each tab: the line in a page's `<head>`; the two lines or the npm import in your `site.js`, the file that calls `boot()` (the first at the very top, the second under the `});` of `await boot(`); or the workflow file for the GitHub Action. **Check your page** reads your page and its own script files and says whether the guard is there, whichever way you added it: the one line (current, fingerprinted and above your other scripts), the two lines, npm or the copied folder. When it is, it offers a **Protected by Agent Customs** badge that links to a live inspection of your site. If your page only allows its own images (`img-src 'self'`), save `badge.svg` next to it and use `src="badge.svg"`. The check reads only pages whose host lets other sites read them, as GitHub Pages does.
 
@@ -208,7 +208,7 @@ On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guar
 
 ```js
 // At the very top of site.js
-import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.3.2/site/customs/guard.js";
+import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -256,6 +256,27 @@ New to the design? [**How it works**](ARCHITECTURE.md) explains every step with 
 
 </details>
 
+<details open>
+<summary><b>Partner calls from your own code</b></summary>
+
+The guard checks every partner the chat agent calls. A page can also call a partner's actions itself, for example from a button, through the kit's `ActionBridgeClient`. That call does not go through the agent, so give it to the guard with `openPartner`:
+
+```js
+import { ActionBridgeClient } from "./runtime/action-transport.js";
+
+// After your page has asked the visitor, as the chat's consent card does
+const partner = await guard.openPartner("https://partner.example/their_network", { ActionBridgeClient });
+const answer = await partner.call("their_action", { some: "argument" });
+```
+
+`guard` is what `installCustomsGuard` returns. With the one line, it is `window.__nsweb.engine.__agentCustoms` once the assistant has started.
+
+`openPartner` runs the agent's checks, in the agent's order, before the partner's bridge opens: your `allowed_peers`, the recall list, then the inspection of the partner's network with the same stamp, dialog, approved version and notice. A partner that changed since it was approved is held for the visitor. Each `call` then keeps card numbers, IBANs and secrets out of the arguments (Lock 1) and blocks an unsafe answer (Lock 2). A clean answer comes back as the partner sent it; use it as data, never as HTML. Lock 2 reads an answer's words, not its purpose, so an answer that quotes a scam is blocked too, such as Agent Customs' own report on a denied site. Open the partner again for each new request, so a change is caught before the next call.
+
+When it stops something, the error's `code` says why: `AGENT_CUSTOMS_REFUSED` (with the `report`), `AGENT_CUSTOMS_KEPT_OUT` or `AGENT_CUSTOMS_BLOCKED_REPLY`.
+
+</details>
+
 ---
 
 ## Try it yourself
@@ -268,7 +289,7 @@ Three ways in, fastest first:
   <strong>1 · The test suite</strong><br><br>
   No browser and no API key:<br><br>
   <code>npm test</code><br><br>
-  301 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build.
+  310 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build, and partner calls from a page's own code.
 </td>
 <td width="33.3%" valign="top">
   <strong>2 · The inspection desk (no key)</strong><br><br>
@@ -652,6 +673,8 @@ node tools/set-origins.mjs --range https://agent-customs-range.github.io
 ---
 
 ## What is new in this version
+
+**Partner calls from a page's own code (1.4.0).** The guard checked every partner the chat agent called, but a button on the page could call a partner's actions straight through the kit's `ActionBridgeClient`, and that call skipped the guard. A site that uses Agent Customs wired the guard to its buttons by hand and asked for a built-in way. `guard.openPartner()` now gives such calls the agent's checks, in the agent's order, before the bridge opens: `allowed_peers`, the recall list, the inspection with its approved version, then Lock 1 on each call and Lock 2 on each answer. See [Partner calls from your own code](#install-details). Nothing changes for the chat.
 
 **A tool's own key is judged by where it goes (1.3.2).** An MCP server receives every parameter its tools are given. So when a tool takes a key and says it is the key the connection sends in its Authorization header, that key goes back to the server that issued it. Such a key no longer holds the tool on its own: the data path stays on the report as a note, and the stamp becomes *Cleared with conditions*. A key that belongs to someone else still holds it: another company's key, the visitor's own key, a bank or wallet key, a private key, or a key sent to another site's address. The idea came from a reader's suggestion to check where a key goes instead of how it is described. On batch 5 it removes 2 of the 11 remaining false alarms, and the benchmark and every attack set give the same results as before.
 

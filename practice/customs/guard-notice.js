@@ -48,19 +48,21 @@ export function noticeContent(report, { reportPage = DEFAULT_REPORT_PAGE } = {})
   const who = `"${report.target.network}" from ${report.target.host}`;
   const changed = Boolean(report.drift?.changed);
   const pinned = Boolean(report.guard?.pinned);
+  // A partner the page called itself (guard.openPartner): the page is told, not the assistant.
+  const toldWhy = report.guard?.byPage ? "This page was told why." : "Your assistant was told why, in Agent Customs' own words.";
   let tone, title, lines;
   if (decision === "refused" && report.recall) {
     tone = "bad";
     title = `Blocked ${who}`;
     lines = [`It is on the Agent Customs recall list since ${recallDate(report.recall.recalledAt)}: ${recallReason(report.recall)}. It was not contacted, and nothing from it ran.`,
-      "Your assistant was told why, in Agent Customs' own words."];
+      toldWhy];
   } else if (decision === "refused") {
     tone = "bad";
     title = `Blocked ${who}`;
     lines = [report.verdict.code === "INVALID"
       ? "Its files do not follow the Open Agentic Web spec, so it was refused before it could run. Nothing from it ran."
       : "Agent Customs inspected it before it could run, and refused it. Nothing from it ran.",
-    "Your assistant was told why, in Agent Customs' own words."];
+    toldWhy];
   } else if (decision === "declined") {
     tone = "warn";
     title = `Turned away ${who}`;
@@ -169,11 +171,12 @@ export function recallLinks(partners = []) {
 /**
  * Show that a lock kept a secret back or blocked an unsafe runtime reply (locks.js).
  *
- * :param event: {lock, kind, where, reason, partners} from the lock. A canary notice (lock 3)
- *   offers a recall request for each partner network in partners.
+ * :param event: {lock, kind, where, reason, partners, byPage} from the lock. A canary notice
+ *   (lock 3) offers a recall request for each partner network in partners. byPage is true for
+ *   a call the page made itself (guard.openPartner).
  * :return: true once the notice is on the page.
  */
-export function showLockNotice({ lock = 1, kind, where, reason = "", partners = [] }) {
+export function showLockNotice({ lock = 1, kind, where, reason = "", partners = [], byPage = false }) {
   const tone = TONE.bad;
   const ink = `color-mix(in oklab, ${tone} 72%, currentColor)`;
   const box = el("section", "", `margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;border:1px solid color-mix(in oklab, ${tone} 45%, transparent);border-left:4px solid ${tone};background:color-mix(in oklab, ${tone} 9%, transparent);font-family:inherit;font-size:14px;line-height:1.5;max-width:680px;overflow-wrap:anywhere`);
@@ -191,7 +194,9 @@ export function showLockNotice({ lock = 1, kind, where, reason = "", partners = 
     ? `${reason ? `${reason}. ` : ""}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.`
     : isReplyBlock
       ? `${reason ? `${reason}. ` : ""}Nothing from that reply reached the assistant or the page.`
-      : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
+      : byPage
+        ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
+        : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
   const actions = el("div", "", "display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px");
   const reports = isCanaryTrip ? recallLinks(partners) : [];
   for (const { label, href } of reports) {
