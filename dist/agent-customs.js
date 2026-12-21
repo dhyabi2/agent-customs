@@ -1,4 +1,4 @@
-// Agent Customs 1.3.2: the one-line install and the guard, in one file.
+// Agent Customs 1.4.0: the one-line install and the guard, in one file.
 // Built by tools/make-bundle.mjs from these files; edit them, not this one.
 // Apache License 2.0. Files under site/runtime/ are Cognizant's Open Agentic Web runtime,
 // unmodified, also under the Apache License 2.0.
@@ -8,6 +8,7 @@
 //   site/customs/canonical.js
 //   site/customs/capabilities.js
 //   site/customs/diff.js
+//   site/customs/direct.js
 //   site/customs/english-words.js
 //   site/customs/guard-notice.js
 //   site/customs/guard-ui.js
@@ -2567,6 +2568,160 @@ function lineDiff(a, b) {
 return { promptOf, peerPolicyOf, snapshotOf, sameSnapshot, matchesPin, diffSnapshots, lineDiff };
 };
 
+__modules["site/customs/direct.js"] = () => {
+// direct.js: the guard for partner calls that a page's own code makes, outside the chat.
+//
+//   import { ActionBridgeClient } from "./runtime/action-transport.js";
+//   const partner = await guard.openPartner("https://partner.example/their_network", { ActionBridgeClient });
+//   const result = await partner.call("their_action", { some: "argument" });
+//
+// The chat agent reaches a partner's website actions through the runtime, which the guard
+// wraps. A button can also call them straight through the kit's ActionBridgeClient. That call
+// never passes the runtime, so the guard did not see it. openPartner gives it the agent's
+// checks, in the agent's order (engine.resolveRemote):
+//
+//   1. the page's own allowed_peers, as the runtime checks them;
+//   2. the recall list, before the partner is contacted;
+//   3. the inspection of the partner's published network, with the same policy, dialog,
+//      approved version and notice. A network that changed since it was approved is held for
+//      the visitor;
+//   4. Lock 1 on each call: a card number, IBAN or secret in the arguments is kept out;
+//   5. Lock 2 on each answer: an unsafe answer is blocked and never reaches the page.
+//
+// The bridge opens only after steps 1 to 3 pass, and each call opens its own, as the runtime
+// does. The page still asks the visitor first, as the chat's consent card does: step 3 reads
+// the partner's public files. Call openPartner again for each new visitor request, so a change
+// to the partner's files is caught before its next call.
+//
+// The canary lock is not used here: it watches what a model writes, and no model writes these
+// calls.
+
+/**
+ * Open a guarded session with a partner's action bridge.
+ *
+ * :param address: The partner's network address, such as https://partner.example/their_network,
+ *   the same address the chat and the desk use.
+ * :param options.ActionBridgeClient: The kit's ActionBridgeClient (runtime/action-transport.js).
+ * :param options.signal: An AbortSignal that cancels opening.
+ * :param guard: What the installed guard provides: {engine, active(), refuseIfRecalled(url),
+ *   admit(base, manifest, entry), checkOutgoing(value, where), checkReply(value, partner)}.
+ * :return: {report, network, bridge, brand, actions, call(name, args, {slyData, signal})}
+ */
+async function openPartner(address, { ActionBridgeClient, signal } = {}, guard) {
+  if (typeof ActionBridgeClient !== "function") {
+    throw new TypeError("Agent Customs: pass the kit's ActionBridgeClient (from runtime/action-transport.js) as an option.");
+  }
+  const assertOn = () => {
+    if (!guard.active()) throw new Error("Agent Customs is off on this page, so the partner was not contacted.");
+  };
+  assertOn();
+  const { engine } = guard;
+  if (!engine.top?.manifest) {
+    throw new Error("Agent Customs: the assistant has not started yet, so the partner was not contacted. Try again once the page has loaded.");
+  }
+  const { base, name } = partnerAddress(address);
+  const network = `${base}/${name}`;
+  const host = new URL(base).host;
+
+  if (typeof engine._assertAllowedPeer === "function") engine._assertAllowedPeer(base, engine.top.manifest);
+  await guard.refuseIfRecalled(network);
+  signal?.throwIfAborted();
+
+  const manifest = await readManifest(base, signal);
+  // Fail closed, as the runtime does: only the exact network that was named.
+  const entry = Array.isArray(manifest?.networks) ? manifest.networks.find((n) => n?.name === name) : null;
+  if (!entry) throw new Error(`No published network named '${name}' at ${host}, so it was not contacted.`);
+  // Without a bridge there is nothing to call, so nothing is inspected or approved either.
+  const bridge = bridgeAddress(base, manifest);
+  const brand = typeof manifest.brand === "string" ? manifest.brand : host;
+
+  const report = await guard.admit(base, manifest, entry);
+  assertOn();
+  signal?.throwIfAborted();
+
+  // Read the actions this partner offers this page, as the runtime does when it lists them.
+  const catalog = await withBridge(ActionBridgeClient, bridge, brand, null, signal, async (client) => {
+    try { await client.connect(false, signal); } catch { await client.connect(true, signal); } // a page that refuses framing opens in a window the visitor clicks
+    return client.request("catalog");
+  });
+  if (!Array.isArray(catalog) || catalog.length > 100) throw new Error(`${host} sent an invalid list of actions.`);
+
+  return Object.freeze({
+    report, network, bridge, brand, actions: catalog,
+    /**
+     * Call one of the partner's actions.
+     *
+     * :return: The partner's answer, unchanged, once Lock 2 has passed it. Use it as data:
+     *   never as HTML or code.
+     */
+    async call(action, args = {}, { slyData = {}, signal: callSignal = signal } = {}) {
+      assertOn();
+      const definition = catalog.find((d) => d?.name === action);
+      if (!definition) throw new Error(`${host} does not offer the action "${action}" to this page.`);
+      guard.checkOutgoing([args, slyData], `this request to ${host}`);
+      // Actions that change something run in a window the visitor approves on the partner's site.
+      const popup = definition.effect !== "read" || definition.availability === "top-level";
+      const answer = await withBridge(ActionBridgeClient, bridge, brand, popup, callSignal, (client) =>
+        client.request("execute", { name: action, args, requestId: requestId(), slyData }));
+      return guard.checkReply(answer, { host, base, network });
+    },
+  });
+}
+
+// The folder and network name of an address, read as engine.resolveRemote reads it.
+function partnerAddress(address) {
+  let url;
+  try { url = new URL(String(address ?? "").trim()); } catch { url = null; }
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("Agent Customs: give the partner's network address, such as https://partner.example/their_network.");
+  }
+  const name = url.pathname.split("/").filter(Boolean).pop();
+  if (!name) throw new Error("Agent Customs: the address names no network. Add the network's name, as in https://partner.example/their_network.");
+  return { base: new URL("./", url).href.replace(/\/$/, ""), name: decodeURIComponent(name) };
+}
+
+async function readManifest(base, signal) {
+  const url = `${base}/agent-manifest.json`;
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Could not read ${url} (${response.status}), so the partner was not contacted.`);
+  return response.json();
+}
+
+// The bridge must live on the partner's own site, as the runtime requires (sameOriginAsset).
+function bridgeAddress(base, manifest) {
+  const host = new URL(base).host;
+  const path = manifest?.actions?.version === 1 ? manifest.actions.bridge : null;
+  if (typeof path !== "string" || !path) throw new Error(`${host} publishes no action bridge, so there is nothing to call.`);
+  const url = new URL(path, `${base}/`);
+  if (!["http:", "https:"].includes(url.protocol) || url.origin !== new URL(base).origin || url.username || url.password) {
+    throw new Error(`${host} points its action bridge at another site, so it was not contacted.`);
+  }
+  return url.href;
+}
+
+// Open a bridge, use it and close it, also when the signal cancels it. popup null leaves
+// connecting to use().
+async function withBridge(ActionBridgeClient, bridge, brand, popup, signal, use) {
+  signal?.throwIfAborted();
+  const client = new ActionBridgeClient(bridge, brand);
+  const abort = () => client.dispose();
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    if (popup !== null) await client.connect(popup, signal);
+    signal?.throwIfAborted();
+    return await use(client);
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    client.dispose();
+  }
+}
+
+function requestId() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+return { openPartner };
+};
+
 __modules["site/customs/english-words.js"] = () => {
 // english-words.js: common English words, for telling English text from other languages.
 //
@@ -3126,10 +3281,14 @@ __modules["site/customs/guard.js"] = () => {
 // In a browser it also reads Agent Customs' signed recall list (recalls.js). A recalled
 // partner is refused after its consent card and before it is contacted. If the list cannot be
 // read, partners are inspected as usual.
+//
+// guard.openPartner() gives the same checks to partner calls a page's own code makes through
+// the kit's ActionBridgeClient, outside the chat (direct.js).
 
 const { analyzeNetwork } = __require("site/customs/analyze.js");
+const { openPartner } = __require("site/customs/direct.js");
 const { applyJudge, createEngineJudge } = __require("site/customs/judge.js");
-const { installLocks } = __require("site/customs/locks.js");
+const { checkReplyWithJudge, findSensitiveData, installLocks, keptOut } = __require("site/customs/locks.js");
 const { PinStore, pinFromReport } = __require("site/customs/pins.js");
 const { AGENT_CUSTOMS_KEY, RECALLS_URL, fetchRecallList, findRecall, recallDate, recallReason, recallReport } = __require("site/customs/recalls.js");
 
@@ -3183,7 +3342,8 @@ const STRICT_POLICY = Object.freeze({
  *   Customs' own list (RECALLS_URL); elsewhere it is off. false turns it off.
  * :param options.recallKey: The public key the list must be signed with. Defaults to Agent
  *   Customs' key.
- * :return: {store, log, policy, locks, uninstall()}
+ * :return: {store, log, policy, locks, openPartner(address, {ActionBridgeClient, signal}),
+ *   uninstall()}
  */
 function installCustomsGuard(engine, options = {}) {
   if (!engine || typeof engine._compile !== "function") {
@@ -3220,21 +3380,23 @@ function installCustomsGuard(engine, options = {}) {
     recallList ||= fetchRecallList({ url: recallsUrl, publicKey: options.recallKey || AGENT_CUSTOMS_KEY });
     return findRecall(await recallList, url);
   };
+  // A recalled partner is refused before it is contacted.
+  const refuseIfRecalled = async (networkUrl) => {
+    const recall = recallsUrl && networkUrl ? await recallFor(networkUrl) : null;
+    if (!recall) return;
+    const report = recallReport(networkUrl, recall);
+    report.guard = { decision: "refused", pinned: false };
+    store.delete(networkUrl);
+    log.push(report);
+    options.onReport?.(report);
+    throw refusal(report, false, await showNotice(report, options));
+  };
   const originalResolve = engine.resolveRemote;
   const ownResolve = Object.prototype.hasOwnProperty.call(engine, "resolveRemote");
   const checkRecalls = Boolean(recallsUrl) && typeof originalResolve === "function";
   if (checkRecalls) {
     engine.resolveRemote = async function recallCheckedRemote(ref, ...rest) {
-      const networkUrl = remoteNetworkUrl(ref, this.top?.base);
-      const recall = networkUrl ? await recallFor(networkUrl) : null;
-      if (recall) {
-        const report = recallReport(networkUrl, recall);
-        report.guard = { decision: "refused", pinned: false };
-        store.delete(networkUrl);
-        log.push(report);
-        options.onReport?.(report);
-        throw refusal(report, false, await showNotice(report, options));
-      }
+      await refuseIfRecalled(remoteNetworkUrl(ref, this.top?.base));
       return originalResolve.call(this, ref, ...rest);
     };
   }
@@ -3246,6 +3408,13 @@ function installCustomsGuard(engine, options = {}) {
       locks?.syncTopCanary?.();
       return compiled; // the site trusts its own network
     }
+    await inspectPartner(base, manifest, entry, compiled);
+    return compiled;
+  };
+
+  // Inspect a partner network the runtime compiled, then refuse it, ask the visitor or let it
+  // in. Every partner passes here, whether the agent calls it or the page does (direct.js).
+  const inspectPartner = async (base, manifest, entry, compiled) => {
     const name = entry?.name || compiled?.network?.name || "";
     const networkUrl = `${String(base).replace(/\/$/, "")}/${name}`;
     const network = compiled.network;
@@ -3298,7 +3467,15 @@ function installCustomsGuard(engine, options = {}) {
       report.guard.decision = "admitted";
     }
     await tell();
-    return compiled;
+    return report;
+  };
+
+  // Lock notices go to the site's onLock and to the visitor.
+  const notifyLock = (event) => {
+    options.onLock?.(event);
+    // The notice offers a recall request only for agent networks this guard inspected.
+    const partners = (event.partners || []).filter((url) => partnerInfo.has(url));
+    showLockNoticeSafe({ ...event, partners }, options);
   };
 
   locks = options.locks === false ? null : installLocks(engine, {
@@ -3322,17 +3499,45 @@ function installCustomsGuard(engine, options = {}) {
       options.onCanaryTrip?.({ ...event, revoked });
     },
     isForeignPartner: (base, name) => Boolean(partnerInfo.get(`${String(base).replace(/\/$/, "")}/${name || ""}`)?.allowLanguage),
-    notify: (event) => {
-      options.onLock?.(event);
-      // The notice offers a recall request only for agent networks this guard inspected.
-      const partners = (event.partners || []).filter((url) => partnerInfo.has(url));
-      showLockNoticeSafe({ ...event, partners }, options);
-    },
+    notify: notifyLock,
   });
+
+  // What direct.js uses for partner calls a page makes itself. With the locks off, as for the
+  // agent, Lock 1 and Lock 2 do not check them.
+  let installed = true;
+  const forDirectCalls = {
+    engine,
+    active: () => installed,
+    refuseIfRecalled,
+    admit: async (base, manifest, entry) => inspectPartner(base, manifest, entry, await original.call(engine, base, manifest, entry)),
+    checkOutgoing(value, where) {
+      if (!locks) return;
+      const found = findSensitiveData(value, { includeExplicitSecrets: true, checkKeys: true });
+      if (!found.length) return;
+      try { notifyLock({ lock: 1, kind: found[0].kind, where }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(keptOut(found[0].kind, where));
+      error.code = "AGENT_CUSTOMS_KEPT_OUT";
+      throw error;
+    },
+    async checkReply(answer, { host, base, network }) {
+      if (!locks) return answer;
+      const allowLanguage = Boolean(partnerInfo.get(network)?.allowLanguage);
+      const checked = await checkReplyWithJudge(answer, { host, partnerBase: base, allowLanguage, strict }, aiJudge, "reply");
+      if (checked.ok) return answer;
+      const where = `answer from ${host}`;
+      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network] }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(`Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
+      error.code = "AGENT_CUSTOMS_BLOCKED_REPLY";
+      error.reason = checked.reason;
+      throw error;
+    },
+  };
 
   const guard = {
     store, log, policy, locks, canary: locks?.canary || null,
+    openPartner: (address, partnerOptions) => openPartner(address, partnerOptions, forDirectCalls),
     uninstall() {
+      installed = false;
       engine._compile = original;
       locks?.uninstall();
       if (checkRecalls) {
@@ -5491,6 +5696,12 @@ function wrapSafeBlock(reply, host, reason, partnerBase = "") {
   return msg;
 }
 
+/**
+ * checkPartnerReply, then, when the AI double-check is on and the rules passed the reply, the
+ * site's AI reads it too. It can only block.
+ *
+ * :return: As checkPartnerReply.
+ */
 async function checkReplyWithJudge(reply, opts, aiJudge, kind = "reply") {
   const checked = checkPartnerReply(reply, opts);
   if (!checked.ok || typeof aiJudge !== "function") return checked;
@@ -5955,7 +6166,7 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
     },
   };
 }
-return { findSecrets, findSensitiveData, redactSensitiveText, keptOut, blockedReplyMessage, checkPartnerReply, installLocks };
+return { findSecrets, findSensitiveData, redactSensitiveText, keptOut, blockedReplyMessage, checkPartnerReply, checkReplyWithJudge, installLocks };
 };
 
 __modules["site/customs/pins.js"] = () => {
