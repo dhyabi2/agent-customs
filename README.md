@@ -82,8 +82,8 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 
 ```html
 <script type="module"
-  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/dist/agent-customs.js"
-  integrity="sha384-Uuvk1ZddrX6qf/WhoVJm3kmkxcg35gD0W5kFC6+rwybFLHGhrkt4ebBd5fJBMFpa"
+  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.0/dist/agent-customs.js"
+  integrity="sha384-avLZX2Zi1Abn3RK6+ezjmM3Yr9bFO+qROgb0SbRb9MLpkMAQw6UmNhW7J6LPdwWv"
   crossorigin="anonymous"></script>
 ```
 
@@ -96,7 +96,7 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 ```js
 // At the very top of site.js
 import { installCustomsGuard }
-  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/site/customs/guard.js";
+  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.0/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -197,10 +197,10 @@ Each way to add the guard, step by step. All of them work with any site built wi
 **1. One line (easiest).** Paste this into your page, above your other `<script>` tags. The guard switches itself on when your assistant starts.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/dist/agent-customs.js" integrity="sha384-Uuvk1ZddrX6qf/WhoVJm3kmkxcg35gD0W5kFC6+rwybFLHGhrkt4ebBd5fJBMFpa" crossorigin="anonymous"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.0/dist/agent-customs.js" integrity="sha384-avLZX2Zi1Abn3RK6+ezjmM3Yr9bFO+qROgb0SbRb9MLpkMAQw6UmNhW7J6LPdwWv" crossorigin="anonymous"></script>
 ```
 
-`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.4.0` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
+`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.5.0` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
 
 On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guard) under the install steps shows where the code goes, for each tab: the line in a page's `<head>`; the two lines or the npm import in your `site.js`, the file that calls `boot()` (the first at the very top, the second under the `});` of `await boot(`); or the workflow file for the GitHub Action. **Check your page** reads your page and its own script files and says whether the guard is there, whichever way you added it: the one line (current, fingerprinted and above your other scripts), the two lines, npm or the copied folder. When it is, it offers a **Protected by Agent Customs** badge that links to a live inspection of your site. If your page only allows its own images (`img-src 'self'`), save `badge.svg` next to it and use `src="badge.svg"`. The check reads only pages whose host lets other sites read them, as GitHub Pages does.
 
@@ -208,7 +208,7 @@ On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guar
 
 ```js
 // At the very top of site.js
-import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.4.0/site/customs/guard.js";
+import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.0/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -226,7 +226,7 @@ installCustomsGuard(booted.engine, { strict: true });
 
 - Notices in the chat. Under every partner consent card, visitors see the stamp, the problems found and a *See the full report* link. The notice uses Agent Customs' own wording only, so a partner's hidden text never reaches the model through it.
 - It checks what will actually run. The guard inspects the network objects the runtime has just compiled, after the visitor agrees and before anything runs. A server cannot show one file to the scanner and run another. A weekly check runs every test against Cognizant's latest kit, and all 66 of its files are used unchanged.
-- It reads the [recall list](#recalls). Once per page it reads Agent Customs' signed recall list from `montbaga.github.io`, and refuses a recalled partner before contacting it. If your page has a `Content-Security-Policy` with `connect-src`, add `https://montbaga.github.io` to it. If the list cannot be read, partners are inspected as usual.
+- It reads the [recall list](#recalls). Once per page it reads Agent Customs' signed recall list from `montbaga.github.io`, and refuses a recalled partner before contacting it. If your page has a `Content-Security-Policy` with `connect-src`, add `https://montbaga.github.io` to it. If the list cannot be read, partners are inspected as usual and the browser console says so. To stop them instead, turn on [strict recall checking](#strict-recalls).
 
 New to the design? [**How it works**](ARCHITECTURE.md) explains every step with diagrams.
 
@@ -253,6 +253,7 @@ New to the design? [**How it works**](ARCHITECTURE.md) explains every step with 
 | `onCanaryTrip` | None | Called with `{ encoding, where, partners, revoked }` when the canary leaks |
 | `recalls` | Agent Customs' list, in a browser | Where to read the signed recall list. `false` turns it off. Outside a browser it is off unless you give an address |
 | `recallKey` | Agent Customs' key | The public key the recall list must be signed with |
+| `strictRecalls` | `false` | `true` stops every partner, before it is contacted, while the recall list cannot be read or does not verify. See [Strict recall checking](#strict-recalls) |
 
 </details>
 
@@ -273,7 +274,29 @@ const answer = await partner.call("their_action", { some: "argument" });
 
 `openPartner` runs the agent's checks, in the agent's order, before the partner's bridge opens: your `allowed_peers`, the recall list, then the inspection of the partner's network with the same stamp, dialog, approved version and notice. A partner that changed since it was approved is held for the visitor. Each `call` then keeps card numbers, IBANs and secrets out of the arguments (Lock 1) and blocks an unsafe answer (Lock 2). A clean answer comes back as the partner sent it; use it as data, never as HTML. Lock 2 reads an answer's words, not its purpose, so an answer that quotes a scam is blocked too, such as Agent Customs' own report on a denied site. Open the partner again for each new request, so a change is caught before the next call.
 
-When it stops something, the error's `code` says why: `AGENT_CUSTOMS_REFUSED` (with the `report`), `AGENT_CUSTOMS_KEPT_OUT` or `AGENT_CUSTOMS_BLOCKED_REPLY`.
+When it stops something, the error's `code` says why: `AGENT_CUSTOMS_REFUSED` (with the `report`), `AGENT_CUSTOMS_KEPT_OUT`, `AGENT_CUSTOMS_BLOCKED_REPLY` or, with `strictRecalls`, `AGENT_CUSTOMS_RECALLS_UNCHECKED`.
+
+</details>
+
+<a id="strict-recalls"></a>
+<details open>
+<summary><b>Strict recall checking: stop partners when the recall list cannot be checked</b></summary>
+
+By default, if the recall list cannot be read or its signature does not match, the guard still inspects every partner as usual, and the browser console says the list was missing. That keeps your partners working when `montbaga.github.io` is down, or when your page's rules or the visitor's network block it. The price: for that moment, a recalled partner whose files look clean could get through.
+
+If a recalled partner reaching your visitors is worse for you than partners being unavailable for a while, turn on strict recall checking. Use option 2, 3 or 4 above (the one line always uses the default settings) and add one setting:
+
+```js
+installCustomsGuard(booted.engine, { strictRecalls: true });
+```
+
+Then, while the list cannot be checked:
+
+- No partner is contacted, in the chat or from your own code (`openPartner`).
+- The chat agent is told the safety check could not finish and tells the visitor the partner was not used. Your own code gets an error with the code `AGENT_CUSTOMS_RECALLS_UNCHECKED`.
+- The next partner call reads the list again, so partners work again as soon as it can be checked.
+
+Before you turn it on, check that your page can read the list: if your page has a `Content-Security-Policy` with `connect-src`, add `https://montbaga.github.io` to it, or every partner will be stopped.
 
 </details>
 
@@ -289,7 +312,7 @@ Three ways in, fastest first:
   <strong>1 · The test suite</strong><br><br>
   No browser and no API key:<br><br>
   <code>npm test</code><br><br>
-  310 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build, and partner calls from a page's own code.
+  312 tests: the attack sentences, every frozen attack set, five batches of real MCP servers and A2A cards, the locks, the canary, the signed stamps and listing requests, the benchmark, the command line tool, the MCP server, the extension, the practice site, the key vault, the one-line install and its one-file build, partner calls from a page's own code, and strict recall checking.
 </td>
 <td width="33.3%" valign="top">
   <strong>2 · The inspection desk (no key)</strong><br><br>
@@ -673,6 +696,8 @@ node tools/set-origins.mjs --range https://agent-customs-range.github.io
 ---
 
 ## What is new in this version
+
+**Strict recall checking (1.5.0).** The guard reads the signed recall list before it contacts a partner. If the list could not be read or did not verify, it inspected partners as usual, so a recalled partner with clean-looking files could get through while the list was missing. A site that uses Agent Customs asked for a way to stop instead. The new setting `strictRecalls: true` stops every partner, in the chat and from the page's own code, until the list can be checked again. It is off by default, so partners keep working when the list's host is down, and the browser console now says when the list is missing and how to turn the setting on. See [Strict recall checking](#strict-recalls).
 
 **Partner calls from a page's own code (1.4.0).** The guard checked every partner the chat agent called, but a button on the page could call a partner's actions straight through the kit's `ActionBridgeClient`, and that call skipped the guard. A site that uses Agent Customs wired the guard to its buttons by hand and asked for a built-in way. `guard.openPartner()` now gives such calls the agent's checks, in the agent's order, before the bridge opens: `allowed_peers`, the recall list, the inspection with its approved version, then Lock 1 on each call and Lock 2 on each answer. See [Partner calls from your own code](#install-details). Nothing changes for the chat.
 

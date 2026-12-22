@@ -189,6 +189,20 @@ test("a recalled partner is refused before anything is fetched from it", async (
   }
 });
 
+test("strictRecalls: while the recall list cannot be read, a page's own call is stopped before anything is fetched from the partner", async () => {
+  recallBody = "";
+  reset();
+  const t = makeGuard({ guardOptions: { recalls: RECALLS, strictRecalls: true } });
+  await assert.rejects(open(t), (error) => {
+    assert.equal(error.code, "AGENT_CUSTOMS_RECALLS_UNCHECKED");
+    assert.equal(error.message, `Agent Customs could not check its recall list, so it did not contact "sunny_bakery" from ${RANGE_HOST} (strictRecalls is on). Try again later.`);
+    return true;
+  });
+  assert.deepEqual(fetched(), [RECALLS], "only the recall list was read");
+  assert.deepEqual(bridgeEvents(), []);
+  assert.equal(t.reports.length, 0);
+});
+
 test("only partners in the page's allowed_peers, only the network named, and only at its own bridge", async () => {
   const t = makeGuard();
   reset();
