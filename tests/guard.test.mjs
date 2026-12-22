@@ -259,6 +259,35 @@ test("the recall list is read once, and one that cannot be read or has another s
   recallBody = "";
 });
 
+test("strictRecalls: a recall list that cannot be read or has another signer stops the partner before it is contacted, and is read again next time", async () => {
+  const otherSigner = await makeSigningKey();
+  for (const body of ["", await recallList([], otherSigner)]) {
+    recallBody = body;
+    const t = makeEngine({
+      store: new PinStore(new MemoryStorage()),
+      officerSteps: [...SUNNY_CALL, ...SUNNY_CALL],
+      peerSteps: [{ text: "Bread." }],
+      guardOptions: { ...RECALL_OPTIONS, strictRecalls: true },
+    });
+    const before = requests.length;
+    await t.engine.runTurn("What does Sunny Bakery offer?");
+    assert.deepEqual(requests.slice(before), [RECALLS], "only the recall list was read, nothing from the partner");
+    assert.equal(t.peer.calls.length, 0, "no partner agent ran");
+    assert.equal(t.reports.length, 0, "the partner was not inspected");
+    assert.match(toolMessage(t.officer, 1), new RegExp(`: Agent Customs could not check its recall list, so it did not contact "sunny_bakery" from ${escapeRe(RANGE_HOST)} \\(strictRecalls is on\\)\\. It gave no answer\\. Tell the visitor`));
+
+    // Once the list can be checked again, the next call reads it and the partner is inspected.
+    recallBody = await recallList([]);
+    await t.engine.runTurn("And now?");
+    assert.equal(requests.slice(before).filter((u) => u === RECALLS).length, 2, "read again");
+    assert.equal(t.peer.calls.length, 1, "the partner ran");
+    assert.equal(t.reports[0].guard.decision, "admitted");
+  }
+  recallBody = "";
+  assert.throws(() => makeEngine({ store: new PinStore(new MemoryStorage()), officerSteps: [], guardOptions: { strictRecalls: true } }), /strictRecalls needs the recall list/);
+  assert.throws(() => makeEngine({ store: new PinStore(new MemoryStorage()), officerSteps: [], guardOptions: { recalls: false, strictRecalls: true } }), /strictRecalls needs the recall list/);
+});
+
 test("outside a browser the guard reads no recall list unless told where, and uninstall restores resolveRemote", async () => {
   const t = makeEngine({ store: new PinStore(new MemoryStorage()), officerSteps: SUNNY_CALL, peerSteps: [{ text: "Bread." }] });
   const before = requests.length;
