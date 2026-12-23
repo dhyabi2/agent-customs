@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use Agent Customs, please cite the paper below."
+title: "Agent Customs"
+type: software
+authors:
+  - family-names: Bagati
+    given-names: Monty
+repository-code: "https://github.com/montbaga/agent-customs"
+url: "https://montbaga.github.io/agent-customs/"
+license: Apache-2.0
+version: 1.5.0
+date-released: 2026-12-22
+keywords:
+  - AI agents
+  - agent security
+  - prompt injection
+  - Model Context Protocol
+  - Agent2Agent
+  - Open Agentic Web
+preferred-citation:
+  type: article
+  status: preprint
+  title: "Border Control for the Agentic Web: Deterministic Inspection, Version Pinning and Runtime Locks for AI Agents Called Across Websites"
+  authors:
+    - family-names: Bagati
+      given-names: Monty
+  year: 2026
+  month: 12
+  doi: 10.13140/RG.2.2.22522.32963
+  url: "https://doi.org/10.13140/RG.2.2.22522.32963"
+  publisher:
+    name: ResearchGate

@@ -849,6 +849,16 @@ The full picture, with diagrams, is in [**How it works**](ARCHITECTURE.md).
 
 ---
 
+## Cite this work
+
+If Agent Customs helps your research, please cite the paper:
+
+> Bagati, M. (2026). *Border Control for the Agentic Web: Deterministic Inspection, Version Pinning and Runtime Locks for AI Agents Called Across Websites.* Preprint. https://doi.org/10.13140/RG.2.2.22522.32963
+
+GitHub's **Cite this repository** button (on the right of the repository page) gives the same reference in APA and BibTeX.
+
+---
+
 ## Let's talk
 
 <div align="center">

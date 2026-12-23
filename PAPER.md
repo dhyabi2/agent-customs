@@ -29,6 +29,8 @@
 
 # Agent Customs: checking AI agents from other websites before they run in your browser
 
+The full paper, with the evaluation re-run on version 1.5.0, is on ResearchGate: [Border Control for the Agentic Web](https://doi.org/10.13140/RG.2.2.22522.32963) (preprint, DOI 10.13140/RG.2.2.22522.32963). This page is the shorter research note.
+
 > **Summary.** On the Open Agentic Web, and with Google A2A and MCP, one site's assistant can hand a request to an agent published by another site. Today the visitor sees a consent card with the partner's name and address, while the partner's instructions, tool schemas and links go straight into the calling model, unread.
 >
 > Agent Customs reads those files first, in the browser, with fixed rules. It stamps the partner, remembers the approved version, and keeps three locks on while it runs.
