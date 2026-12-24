@@ -169,34 +169,56 @@ export function recallLinks(partners = []) {
 }
 
 /**
- * Show that a lock kept a secret back or blocked an unsafe runtime reply (locks.js).
+ * What a lock notice says (showLockNotice puts it on the page).
  *
- * :param event: {lock, kind, where, reason, partners, byPage} from the lock. A canary notice
- *   (lock 3) offers a recall request for each partner network in partners. byPage is true for
- *   a call the page made itself (guard.openPartner).
+ * :param event: {lock, kind, where, reason, byPage, unreadable} from the lock. unreadable is true
+ *   for a reply held back only because it is in a language Agent Customs can't fully check: it is
+ *   not called unsafe.
+ * :return: {tone, aria, stamp, title, detail}, tone being "bad" or "caution".
+ */
+export function lockNoticeContent({ lock = 1, kind, where, reason = "", byPage = false, unreadable = false }) {
+  const because = reason ? `${reason}. ` : "";
+  if (lock === 3) {
+    return { tone: "bad", aria: `Agent Customs tripped a ${kind}`, stamp: "Canary tripped", title: `Tripped ${kind} in ${where}`,
+      detail: `${because}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.` };
+  }
+  if (lock === 2 && unreadable) {
+    return { tone: "caution", aria: `Agent Customs did not pass on the ${where}`, stamp: "Not shown", title: `Did not pass on the ${where}`,
+      detail: `${because}It was not shown to the assistant or the page. That does not mean it was harmful.` };
+  }
+  if (lock === 2) {
+    return { tone: "bad", aria: `Agent Customs blocked an ${kind}`, stamp: "Blocked", title: `Blocked ${kind} in ${where}`,
+      detail: `${because}Nothing from that reply reached the assistant or the page.` };
+  }
+  return { tone: "bad", aria: `Agent Customs kept a ${kind} back`, stamp: "Kept safe", title: `Kept a ${kind} out of ${where}`,
+    detail: byPage
+      ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
+      : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent." };
+}
+
+/**
+ * Show that a lock kept a secret back, blocked an unsafe runtime reply or held back one it
+ * could not read (locks.js).
+ *
+ * :param event: {lock, kind, where, reason, partners, byPage, unreadable} from the lock. A canary
+ *   notice (lock 3) offers a recall request for each partner network in partners. byPage is true
+ *   for a call the page made itself (guard.openPartner).
  * :return: true once the notice is on the page.
  */
-export function showLockNotice({ lock = 1, kind, where, reason = "", partners = [], byPage = false }) {
-  const tone = TONE.bad;
+export function showLockNotice(event) {
+  const { lock = 1, kind, partners = [] } = event;
+  const c = lockNoticeContent(event);
+  const tone = TONE[c.tone];
   const ink = `color-mix(in oklab, ${tone} 72%, currentColor)`;
   const box = el("section", "", `margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;border:1px solid color-mix(in oklab, ${tone} 45%, transparent);border-left:4px solid ${tone};background:color-mix(in oklab, ${tone} 9%, transparent);font-family:inherit;font-size:14px;line-height:1.5;max-width:680px;overflow-wrap:anywhere`);
   box.className = "customs-notice";
   box.dataset.lock = kind;
   box.setAttribute("role", "status");
-  const isReplyBlock = lock === 2;
   const isCanaryTrip = lock === 3;
-  box.setAttribute("aria-label", isCanaryTrip ? `Agent Customs tripped a ${kind}` : isReplyBlock ? `Agent Customs blocked an ${kind}` : `Agent Customs kept a ${kind} back`);
+  box.setAttribute("aria-label", c.aria);
   const head = el("div", "", "display:flex;align-items:center;justify-content:space-between;gap:10px");
   head.append(el("span", "Agent Customs", `font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ink}`),
-    el("span", isCanaryTrip ? "Canary tripped" : isReplyBlock ? "Blocked" : "Kept safe", `flex:none;font:700 11px/1 ui-monospace,"Geist Mono",Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${ink};border:2px double ${tone};border-radius:6px;padding:4px 7px;transform:rotate(-3deg)`));
-  const titleText = isCanaryTrip ? `Tripped ${kind} in ${where}` : isReplyBlock ? `Blocked ${kind} in ${where}` : `Kept a ${kind} out of ${where}`;
-  const detailText = isCanaryTrip
-    ? `${reason ? `${reason}. ` : ""}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.`
-    : isReplyBlock
-      ? `${reason ? `${reason}. ` : ""}Nothing from that reply reached the assistant or the page.`
-      : byPage
-        ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
-        : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
+    el("span", c.stamp, `flex:none;font:700 11px/1 ui-monospace,"Geist Mono",Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${ink};border:2px double ${tone};border-radius:6px;padding:4px 7px;transform:rotate(-3deg)`));
   const actions = el("div", "", "display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px");
   const reports = isCanaryTrip ? recallLinks(partners) : [];
   for (const { label, href } of reports) {
@@ -210,8 +232,8 @@ export function showLockNotice({ lock = 1, kind, where, reason = "", partners = 
     actions.style.marginTop = "10px";
     actions.append(el("span", "Opens a public request on GitHub with only the partner's address.", "flex-basis:100%;font-size:12.5px;opacity:.72"));
   }
-  box.append(head, el("p", titleText, "margin:6px 0 4px;font-size:15px;font-weight:600"),
-    el("p", detailText, "margin:0 0 4px;opacity:.88"), actions);
+  box.append(head, el("p", c.title, "margin:6px 0 4px;font-size:15px;font-weight:600"),
+    el("p", c.detail, "margin:0 0 4px;opacity:.88"), actions);
   place(box);
   return true;
 }

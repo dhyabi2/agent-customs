@@ -299,10 +299,14 @@ export function installCustomsGuard(engine, options = {}) {
       const checked = await checkReplyWithJudge(answer, { host, partnerBase: base, allowLanguage, strict }, aiJudge, "reply");
       if (checked.ok) return answer;
       const where = `answer from ${host}`;
-      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true }); } catch { /* a notice never changes a decision */ }
-      const error = new Error(`Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
+      const unreadable = Boolean(checked.unreadable);
+      try { notifyLock({ lock: 2, kind: unreadable ? "unchecked partner reply" : "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true, unreadable }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(unreadable
+        ? `Agent Customs did not pass on the answer from ${host} (${checked.reason}). Nothing from it reached the page; it is not known to be harmful.`
+        : `Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
       error.code = "AGENT_CUSTOMS_BLOCKED_REPLY";
       error.reason = checked.reason;
+      if (unreadable) error.unreadable = true;
       throw error;
     },
   };

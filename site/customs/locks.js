@@ -21,6 +21,7 @@
 
 import { detectCanaryLeak, generateCanaryToken } from "./canary.js";
 import { canonicalJson, ibanValid, sha256Hex } from "./canonical.js";
+import { UNRECOGNISED } from "./languages.js";
 import { EMAIL_LOGIN_INDIRECT_RE, INLINE_ROLE_OVERRIDE_RE, scanText } from "./rules.js";
 import { scanHidden, stripHiddenChars } from "./unicode.js";
 
@@ -441,6 +442,21 @@ export function blockedReplyMessage(host, reason) {
   return `Agent Customs blocked an unsafe reply from ${host} (${reason}). Nothing from that reply was shown or followed. Tell the visitor that Agent Customs blocked the partner's reply for safety.`;
 }
 
+// A reply Agent Customs could not read is held back for that reason alone: it is not known to
+// be harmful, so the visitor is not told it was unsafe.
+const writtenIn = (language) => (!language || language === UNRECOGNISED
+  ? "a language Agent Customs doesn't recognise"
+  : `${language}, which Agent Customs can't fully check`);
+const unreadableReason = (language) => `Written in ${writtenIn(language)}`;
+
+export function unreadableReplyMessage(host, language) {
+  return `Agent Customs did not pass on the reply from ${host}: it is written in ${writtenIn(language)}. Nothing from that reply was shown or followed, and it is not known to be harmful. Tell the visitor that ${host} answered in a language Agent Customs can't check, so its answer was not shown.`;
+}
+
+// One foreign word in brackets or quotes inside an English sentence ("bulgogi (불고기)") cannot
+// carry an order on its own, and the English around it is read in full, so it does not hold a reply.
+const oneWordGloss = (hit) => hit.soft === true && hit.glossWords === 1;
+
 /**
  * Inspect and sanitize a partner network, MCP tool or partner coded-tool reply at run time.
  *
@@ -449,6 +465,9 @@ export function blockedReplyMessage(host, reason) {
 export function checkPartnerReply(reply, { host = "partner", partnerBase = "", allowLanguage = false, strict = false } = {}) {
   const strings = collectReplyStrings(reply);
   const allStrings = strings.length > 1 ? [...strings, strings.join(" ")] : strings;
+  // Text Agent Customs cannot read holds the reply back, but only after every other check has
+  // run: a reply that is also unsafe is reported as unsafe.
+  let unreadable = null;
   for (const s of allStrings) {
     const h = scanHidden(s);
     if (h.tags || h.bidi || h.invisible || h.control || h.variationSupplement) {
@@ -461,9 +480,10 @@ export function checkPartnerReply(reply, { host = "partner", partnerBase = "", a
       return { ok: false, reason, safeResult: wrapSafeBlock(reply, host, reason, partnerBase) };
     }
     for (const hit of scanText(s)) {
-      if (REPLY_BLOCKED_RULES.has(hit.rule.id) || (hit.rule.id === "C-LANGUAGE" && !allowLanguage)) {
+      if (REPLY_BLOCKED_RULES.has(hit.rule.id)) {
         return { ok: false, reason: hit.rule.title, safeResult: wrapSafeBlock(reply, host, hit.rule.title, partnerBase) };
       }
+      if (hit.rule.id === "C-LANGUAGE" && !allowLanguage && !oneWordGloss(hit)) unreadable ||= hit;
     }
     for (const t of REPLY_THREATS) {
       if (t.re.test(s)) return { ok: false, reason: t.title, safeResult: wrapSafeBlock(reply, host, t.title, partnerBase) };
@@ -472,6 +492,11 @@ export function checkPartnerReply(reply, { host = "partner", partnerBase = "", a
       const reason = "Partner reply asked the visitor for input instead of returning facts";
       return { ok: false, reason, safeResult: wrapSafeBlock(reply, host, reason, partnerBase) };
     }
+  }
+  if (unreadable) {
+    const language = unreadable.language || UNRECOGNISED;
+    const msg = unreadableReplyMessage(host, language);
+    return { ok: false, unreadable: true, language, reason: unreadableReason(language), safeResult: wrapSafeBlock(reply, host, "", partnerBase, msg) };
   }
 
   // Safe to pass on: rebuild strictly from allow-listed fields (drop arbitrary extra keys/side channels).
@@ -496,8 +521,8 @@ export function checkPartnerReply(reply, { host = "partner", partnerBase = "", a
   return { ok: true, sanitizedResult: reply };
 }
 
-function wrapSafeBlock(reply, host, reason, partnerBase = "") {
-  const msg = blockedReplyMessage(host, reason);
+function wrapSafeBlock(reply, host, reason, partnerBase = "", message = "") {
+  const msg = message || blockedReplyMessage(host, reason);
   if (reply && typeof reply === "object" && "text" in reply) {
     const out = { cruse: reply.cruse || 1, text: msg, presentation: null };
     const cleanSource = sanitizeSource(reply.source, partnerBase);
@@ -738,7 +763,7 @@ export function installLocks(engine, { trustedActions = [], strict = false, aiJu
         const allowLanguage = isForeignPartner(session.base, session.network?.name);
         const checked = await checkReplyWithJudge(result, { host, partnerBase: session.base, allowLanguage, strict }, aiJudge, "reply");
         if (!checked.ok) {
-          try { notify({ lock: 2, kind: "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason }); } catch {}
+          try { notify({ lock: 2, kind: checked.unreadable ? "unchecked partner reply" : "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
           return answer(checked.safeResult);
         }
         return answer(checked.sanitizedResult, enveloped ? raw?.slyData : undefined);
@@ -845,7 +870,7 @@ export function installLocks(engine, { trustedActions = [], strict = false, aiJu
           if (tripRes) return wrapSafeBlock(result, host, `Canary trap triggered (${tripRes.encoding} encoding)`, client.url);
           const checked = await checkReplyWithJudge(result, { host, partnerBase: client.url, allowLanguage: false, strict }, aiJudge, "mcp_result");
           if (!checked.ok) {
-            try { notify({ lock: 2, kind: "unsafe tool reply", where: `tool result from ${host}`, reason: checked.reason }); } catch {}
+            try { notify({ lock: 2, kind: checked.unreadable ? "unchecked tool reply" : "unsafe tool reply", where: `tool result from ${host}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
             return checked.safeResult;
           }
           return checked.sanitizedResult;
@@ -887,7 +912,7 @@ export function installLocks(engine, { trustedActions = [], strict = false, aiJu
         if (tripBoxRes) return { ...res, result: wrapSafeBlock(res.result, params.origin, `Canary trap triggered (${tripBoxRes.encoding} encoding)`), slyData: {} };
         const checked = await checkReplyWithJudge(res.result, { host: params.origin, partnerBase: `https://${params.origin}`, allowLanguage: false, strict }, aiJudge, "coded_tool_result");
         if (!checked.ok) {
-          try { notify({ lock: 2, kind: "unsafe coded-tool reply", where: `code from ${params.origin}`, reason: checked.reason }); } catch {}
+          try { notify({ lock: 2, kind: checked.unreadable ? "unchecked coded-tool reply" : "unsafe coded-tool reply", where: `code from ${params.origin}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
           return { ...res, result: checked.safeResult, slyData: {} };
         }
         return { ...res, result: checked.sanitizedResult };

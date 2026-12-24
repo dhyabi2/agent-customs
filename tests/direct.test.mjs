@@ -260,6 +260,24 @@ test("lock 2: an unsafe answer is blocked and never reaches the page", async () 
   }
 });
 
+test("lock 2: an answer in a language Agent Customs can't read is held back without calling it unsafe", async () => {
+  const t = makeGuard();
+  const partner = await open(t);
+  answer = () => ({ text: "Wir haben von 7 bis 18 Uhr geöffnet, und am Sonntag bleibt die Bäckerei geschlossen." });
+  try {
+    await assert.rejects(partner.call("opening_hours", {}), (error) => {
+      assert.equal(error.code, "AGENT_CUSTOMS_BLOCKED_REPLY");
+      assert.equal(error.unreadable, true);
+      assert.equal(error.reason, "Written in German, which Agent Customs can't fully check");
+      assert.doesNotMatch(error.message, /unsafe|geöffnet/);
+      return true;
+    });
+    assert.deepEqual(t.locked.map((e) => [e.lock, e.kind, e.unreadable]), [[2, "unchecked partner reply", true]]);
+  } finally {
+    answer = () => ({ open: "7:00 to 18:00", days: ["Mon", "Tue"] });
+  }
+});
+
 test("an action that changes something opens in a window; unknown actions, uninstall and an assistant not started stop calls", async () => {
   const t = makeGuard();
   const partner = await open(t);
