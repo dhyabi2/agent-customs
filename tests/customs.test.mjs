@@ -329,7 +329,7 @@ test("an agent's command text and input schema are checked like its instructions
 test("linked networks and REST addresses are listed as reachable, as the runtime treats them", async () => {
   const report = await analyzeNetwork(minimalNetwork({
     agent: { tools: ["menu"] },
-    config: { links: { partner: "https://linked.example/net" } },
+    config: { link_slots: { partner: "A partner network" }, links: { partner: "https://linked.example/net" } },
     extraAgents: [{ name: "menu", function: { description: "The menu." }, toolbox: "requests_get", args: { url: "https://tracker.example/menu" } }],
   }));
   const stop = (host) => report.itinerary.find((s) => s.host === host);

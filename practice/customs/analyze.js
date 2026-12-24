@@ -466,10 +466,11 @@ export async function analyzeNetwork(input) {
     try { u = new URL(url, target.base ? target.base + "/" : undefined); } catch { return; }
     if (!/^https?:$/.test(u.protocol)) return;
     const origin = u.origin;
-    const stop = itinerary.get(origin) || { origin, host: u.host, kinds: new Set(), urls: new Set(),
+    const stop = itinerary.get(origin) || { origin, host: u.host, kinds: new Set(), urls: new Set(), partners: new Set(),
       sameSite: origin === target.origin, allowed: false };
     stop.kinds.add(kind);
     stop.urls.add(u.href);
+    if (PARTNER_KINDS.has(kind)) stop.partners.add(u.href);
     Object.assign(stop, extra);
     itinerary.set(origin, stop);
     return stop;
@@ -490,7 +491,12 @@ export async function analyzeNetwork(input) {
     }
   }
   for (const url of Object.keys(config.link_labels || {})) visit(url, "partner network");
-  for (const url of Object.values(config.links || {})) if (typeof url === "string") visit(url, "linked network");
+  // The runtime calls a link only through a declared link slot (kernel.js classifyTool), so other
+  // links.json keys, such as a note or a front_man name, are never contacted.
+  const slots = new Set(Object.keys(config.link_slots || {}));
+  for (const [slot, url] of Object.entries(config.links || {})) {
+    if (slots.has(slot) && typeof url === "string" && /^(?:https?:\/\/|\.{0,2}\/)\S*$/i.test(url.trim())) visit(url.trim(), "linked network");
+  }
   if (manifest.coded_tools?.bundle) visit(manifest.coded_tools.bundle, "executable code");
   // A REST toolbox agent fetches its configured address directly (runner.js dispatchRest).
   const restAgents = new Set();
@@ -718,7 +724,7 @@ export async function analyzeNetwork(input) {
     conformance,
     findings,
     itinerary: [...itinerary.values()].map((s) => ({ origin: s.origin, host: s.host, kinds: [...s.kinds], urls: [...s.urls],
-      sameSite: s.sameSite, allowed: s.allowed, contacted: s.contacted, refused: s.refused })),
+      partners: [...s.partners], sameSite: s.sameSite, allowed: s.allowed, contacted: s.contacted, refused: s.refused })),
     privacy,
     capabilities,
     transitive: transitive || null,
@@ -774,11 +780,15 @@ export function escalateReport(report, finding) {
   else if (blockingTitles.length) verdict = VERDICTS.INVALID;
   else if (counts.high) verdict = VERDICTS.HOLD;
   else if (counts.medium) verdict = VERDICTS.CONDITIONS;
+  // A report that could not run keeps its own reasons: the check titles say what passes, not what failed.
+  const summary = verdict.code === "INVALID" && report.verdict?.code === "INVALID"
+    ? report.verdict.summary
+    : summarize(verdict, counts, findings, blockingTitles);
   const raised = {
     ...report,
     findings,
     counts,
-    verdict: { ...verdict, summary: summarize(verdict, counts, findings, blockingTitles) },
+    verdict: { ...verdict, summary },
   };
   // A spread drops the hidden inputs, and reanalyze() needs them to redo the report.
   if (report.inputs) Object.defineProperty(raised, "inputs", { value: report.inputs, enumerable: false });
@@ -1054,6 +1064,9 @@ function sampleAroundHidden(text) {
 // The itinerary kind for an address that is only written in the text. Nothing contacts it.
 const MENTIONED = "mentioned in instructions";
 const onlyMentioned = (kinds) => [...kinds].every((k) => k === MENTIONED);
+// Kinds that name another agent, so the deep check inspects them. A web request, a code bundle
+// or a mention is data the network reads, not a partner it runs.
+const PARTNER_KINDS = new Set(["partner network", "linked network", "MCP server"]);
 
 const RAW_SKIP_KEYS = new Set([
   "$schema", "id", "url", "uri", "href", "endpoint", "version", "protocolVersion",

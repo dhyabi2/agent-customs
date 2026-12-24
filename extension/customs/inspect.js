@@ -413,8 +413,8 @@ async function applyTransitive(report, options) {
 
   for (const stop of report.itinerary || []) {
     if (!stop.sameSite && !crossOriginAllowed) continue;
-    if ((stop.kinds || []).every((k) => k === "mentioned in instructions")) continue;
-    for (const u of stop.urls || []) {
+    // Partners only: a price list, an API or a page it reads is data, not an agent.
+    for (const u of stop.partners || []) {
       const key = normalizeTargetUrl(u);
       if (visited.has(key)) continue;
       if (!candidateUrls.includes(u)) candidateUrls.push(u);
@@ -459,8 +459,22 @@ async function applyTransitive(report, options) {
     }
   }
 
-  if (checked.length) {
-    updated = { ...updated, transitive: { depth: depth + 1, checked } };
+  // Partners past the limit that no deeper check reached: say so rather than look complete.
+  const skipped = candidateUrls.slice(MAX_TRANSITIVE_CHILDREN).filter((u) => !visited.has(normalizeTargetUrl(u)));
+  if (skipped.length) {
+    updated = escalateReport(updated, {
+      rule: "R-TRANSITIVE-LIMIT",
+      category: "itinerary",
+      severity: "info",
+      title: `Deep check stopped after ${MAX_TRANSITIVE_CHILDREN} partners`,
+      detail: `Not checked: ${skipped.join(", ")}.`,
+      where: { field: "transitive dependency" },
+      why: "The deep check reads at most this many partners per network, so these were not inspected.",
+      fix: "Inspect these partners on their own before trusting them.",
+    });
+  }
+  if (checked.length || skipped.length) {
+    updated = { ...updated, transitive: { depth: depth + 1, checked, ...(skipped.length ? { skipped } : {}) } };
   }
   return updated;
 }
