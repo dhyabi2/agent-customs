@@ -1484,7 +1484,7 @@ function wireBuilderCodeTabs() {
   const snippets = {
     twolines: [
       "// At the very top of site.js",
-      "import { installCustomsGuard } from \"https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.2/site/customs/guard.js\";",
+      "import { installCustomsGuard } from \"https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.3/site/customs/guard.js\";",
       "",
       "// Under the }); of await boot(...), with any of the guard's options",
       "installCustomsGuard(booted.engine, { strict: true });",

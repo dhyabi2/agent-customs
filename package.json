@@ -1,6 +1,6 @@
 {
   "name": "agent-customs",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Border control for the Open Agentic Web: inspect any agent network before it runs in your browser.",
   "license": "Apache-2.0",
   "author": "Monty Bagati (https://github.com/montbaga)",

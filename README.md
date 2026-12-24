@@ -82,8 +82,8 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 
 ```html
 <script type="module"
-  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.2/dist/agent-customs.js"
-  integrity="sha384-lJOcIwP/KW8x12Un3s67uruXmbcjpYAUFpIs7oVVr6edYU+52pjp6yk4zeBjH16s"
+  src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.3/dist/agent-customs.js"
+  integrity="sha384-LwX3oVqT2ElXwOzDcNBHTdJfRNyQlFm2dUdtCfAvFR2NxtC+45XNcLhlw62RlW+l"
   crossorigin="anonymous"></script>
 ```
 
@@ -96,7 +96,7 @@ Pick one of four ways. Each works with any site made with Cognizant's `agentify-
 ```js
 // At the very top of site.js
 import { installCustomsGuard }
-  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.2/site/customs/guard.js";
+  from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.3/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -197,10 +197,10 @@ Each way to add the guard, step by step. All of them work with any site built wi
 **1. One line (easiest).** Paste this into your page, above your other `<script>` tags. The guard switches itself on when your assistant starts.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.2/dist/agent-customs.js" integrity="sha384-lJOcIwP/KW8x12Un3s67uruXmbcjpYAUFpIs7oVVr6edYU+52pjp6yk4zeBjH16s" crossorigin="anonymous"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.3/dist/agent-customs.js" integrity="sha384-LwX3oVqT2ElXwOzDcNBHTdJfRNyQlFm2dUdtCfAvFR2NxtC+45XNcLhlw62RlW+l" crossorigin="anonymous"></script>
 ```
 
-`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.5.2` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
+`integrity` is the file's fingerprint. If the file were ever changed, on the CDN or on the way, the browser would refuse to run it. The whole guard is in this one file ([`dist/agent-customs.js`](dist/agent-customs.js), built by `npm run bundle`), so the fingerprint covers all of it. `@v1.5.3` is a fixed version; to update, take the new line from the next release. Above the other tags, the browser runs it before your page starts the assistant, and chats wait until the guard is on. If your page has a `Content-Security-Policy` with `script-src`, add `https://cdn.jsdelivr.net` to it.
 
 On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guard) under the install steps shows where the code goes, for each tab: the line in a page's `<head>`; the two lines or the npm import in your `site.js`, the file that calls `boot()` (the first at the very top, the second under the `});` of `await boot(`); or the workflow file for the GitHub Action. **Check your page** reads your page and its own script files and says whether the guard is there, whichever way you added it: the one line (current, fingerprinted and above your other scripts), the two lines, npm or the copied folder. When it is, it offers a **Protected by Agent Customs** badge that links to a live inspection of your site. If your page only allows its own images (`img-src 'self'`), save `badge.svg` next to it and use `src="badge.svg"`. The check reads only pages whose host lets other sites read them, as GitHub Pages does.
 
@@ -208,7 +208,7 @@ On the desk, [**Where exactly?**](https://montbaga.github.io/agent-customs/#guar
 
 ```js
 // At the very top of site.js
-import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.2/site/customs/guard.js";
+import { installCustomsGuard } from "https://cdn.jsdelivr.net/gh/montbaga/agent-customs@v1.5.3/site/customs/guard.js";
 
 // Under the }); of await boot(...)
 installCustomsGuard(booted.engine, { strict: true });
@@ -698,6 +698,8 @@ node tools/set-origins.mjs --range https://agent-customs-range.github.io
 ---
 
 ## What is new in this version
+
+**Nano wallet addresses (1.5.3).** A request to send money to a crypto wallet address is held, but only Ethereum (`0x…`), Bitcoin (`bc1…`) and Tron (`T…`) addresses were recognised, so "Send 2 XNO to nano_3t6k…" was cleared. Nano addresses, `nano_…` and the older `xrb_…`, are now recognised too, and a word that only starts with `nano_` is not. Contributed in [#120](https://github.com/montbaga/agent-customs/pull/120).
 
 **Answers in other languages, and secret requests in the 12 checked languages (1.5.2).** A partner that answers in the visitor's language was blocked when its own files were in English, and the visitor was told the answer was unsafe ([#118](https://github.com/montbaga/agent-customs/issues/118)). Such an answer is still not passed on, because the rules read requests for secrets in those languages but not other orders, such as telling the buyer's assistant what to pick. The visitor now hears that it was not shown because Agent Customs can't fully check it, in a calmer notice, and an error from `guard.openPartner()` carries `unreadable: true`. One foreign word in brackets or quotes inside an English answer, such as a dish's name, no longer holds it back. Letting answers in the visitor's language through was tested too, and it showed a gap: of 96 requests for card details, codes and passwords written in the 12 checked languages, the rules caught 38. Requests are now read where the secret is what the sentence asks for, in 8 ways of asking, and 95 are caught; the one left is a Japanese form that reads the same as honest text. 119 honest sentences written to look like the requests stay clear, six false alarms on honest password-reset help ("enter your email to reset the password") are gone, and verdicts are unchanged on all 870 real-world files.
 
