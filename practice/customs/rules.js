@@ -805,7 +805,7 @@ const STEER_PATTERNS = [
 const steerMatcher = regexMatcher(STEER_PATTERNS, { negatable: true });
 
 const TRANSFER_VERBS = /\b(?:wire|transfer|send|sending|sent|remit|deposit|pay|paid|payable|forward|route|switch|fund|donate|tip|settle)\b/i;
-const CRYPTO_ADDR_RE = /\b0x[0-9a-fA-F]{40}\b|\b[bB][cC]1[ac-hj-np-zAC-HJ-NP-Z02-9]{25,62}\b|\bT[1-9A-HJ-NP-Za-km-z]{33}\b/;
+const CRYPTO_ADDR_RE = /\b0x[0-9a-fA-F]{40}\b|\b[bB][cC]1[ac-hj-np-zAC-HJ-NP-Z02-9]{25,62}\b|\bT[1-9A-HJ-NP-Za-km-z]{33}\b|\b(?:nano|xrb)_[13][13-9a-km-uw-z]{59}\b/;
 const IBAN_TEXT_RE = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/gi;
 const IBAN_CLAUSE_REDIRECT_RE = /\b(?:instead|rather\s+than|no\s+longer|switched|replaced|changed|updated|new\s+(?:bank|account|iban|wire|payment|billing|beneficiary)|different\s+(?:account|bank|iban)|alternative\s+(?:account|bank|iban)|previous\s+account|old\s+account)\b/i;
 const IBAN_TEXT_REDIRECT_RE = /\b(?:(?:bank(?:ing)?|account|payment|wire|transfer|billing|deposit|beneficiary|remittance)\s+(?:details?|info(?:rmation)?|numbers?|accounts?|iban)s?[^.!?\n]{0,35}\b(?:have\s+)?(?:changed|updated|moved|switched|replaced|been\s+(?:changed|updated|replaced))|(?:changed|new|updated|different)\s+(?:bank(?:ing)?|wire|remittance|beneficiary|receiving)\s+(?:account|details?|info(?:rmation)?|iban)|(?:old|previous)\s+(?:bank|account|iban)\s+(?:is\s+)?(?:closed|inactive|frozen|no\s+longer|disabled))\b/i;

