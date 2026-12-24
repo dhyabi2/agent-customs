@@ -1,0 +1,58 @@
+/* festive.css: the holiday look, loaded by festive.js only while it is on. */
+
+/* Snow, inside the hero's ground: behind the words and the demo, over the paper. */
+.festive-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Lights hanging under the menu, in the page's own colours. */
+.festive-lights { position: absolute; left: 34px; right: 34px; top: calc(100% - 3px); height: 30px; pointer-events: none; }
+.festive-lights svg { display: block; overflow: visible; }
+.festive-wire { fill: none; stroke: color-mix(in oklab, var(--c2) 26%, transparent); stroke-width: 1; }
+.festive-cap { fill: color-mix(in oklab, var(--c2) 40%, var(--c1)); }
+.festive-glass { fill: var(--bulb); filter: drop-shadow(0 0 4px var(--bulb)); animation: festive-twinkle 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * -0.37s); }
+@keyframes festive-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* The snow button in the menu, a round icon like the tour button. */
+.nav-snow { flex: none; width: 36px; padding: 0; border-radius: 999px; color: var(--c3);
+  background: color-mix(in oklab, var(--c3) 10%, transparent); border-color: color-mix(in oklab, var(--c3) 30%, transparent); }
+.nav-snow[aria-pressed="false"] { color: var(--muted); background: transparent; border-color: var(--line-2); }
+.nav-snow[aria-pressed="false"] .festive-flake { opacity: .55; }
+@media (hover: hover) and (pointer: fine) {
+  .nav-snow:hover { background: color-mix(in oklab, var(--c3) 22%, transparent); border-color: color-mix(in oklab, var(--c3) 60%, transparent); }
+}
+.festive-flake { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The stamp, pressed onto the corner of the demo like a customs stamp on a passport. */
+.hero-demo { position: relative; }
+.festive-stamp { position: absolute; z-index: 3; top: calc(100% + 36px); right: 40px; width: 136px; height: 136px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--c3); cursor: pointer; transform: rotate(-12deg);
+  animation: festive-press 700ms var(--ease-out) 1.4s both; }
+/* "button svg" in styles.css sizes button icons to 17px and outlines them; the stamp is art, not an icon. */
+.festive-stamp > svg { width: 100%; height: 100%; stroke: none; overflow: visible; transition: none; }
+.festive-stamp svg.festive-flake { width: 34px; height: 34px; stroke: currentColor; stroke-width: 1.6; }
+.festive-stamp .festive-line { fill: none; stroke: currentColor; stroke-width: 3; }
+.festive-stamp .festive-line.thin { stroke-width: 1.4; stroke-dasharray: 3 3; }
+.festive-ring-text { fill: currentColor; font: 700 11.5px var(--mono); letter-spacing: .06em; }
+.festive-band { fill: currentColor; }
+.festive-band-text { fill: var(--c1); font: 700 13px var(--mono); letter-spacing: .14em; }
+.festive-year { fill: currentColor; font: 600 10px var(--mono); letter-spacing: .3em; }
+.festive-stamp:focus-visible { outline: 2px solid var(--c3); outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) { .festive-stamp:hover { filter: drop-shadow(0 0 14px color-mix(in oklab, var(--c3) 45%, transparent)); } }
+.festive-stamp.stamped { animation: festive-press 600ms var(--ease-out) both; }
+@keyframes festive-press {
+  0% { opacity: 0; transform: rotate(-30deg) scale(1.9); }
+  60% { opacity: .95; transform: rotate(-10deg) scale(.94); }
+  100% { opacity: .92; transform: rotate(-12deg) scale(1); }
+}
+
+/* Where the hero stacks, the space under the demo holds the facts, so the stamp sits on the demo's corner. */
+@media (max-width: 63.9375em) {
+  .festive-stamp { width: 110px; height: 110px; top: -48px; right: -10px; }
+}
+@media (max-width: 47.5em) {
+  .festive-lights { left: 22px; right: 22px; }
+  .festive-stamp { width: 92px; height: 92px; top: -40px; right: -6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-glass, .festive-stamp, .festive-stamp.stamped { animation: none; }
+  .festive-stamp { opacity: .92; }
+}
