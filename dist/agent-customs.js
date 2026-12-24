@@ -1,4 +1,4 @@
-// Agent Customs 1.5.1: the one-line install and the guard, in one file.
+// Agent Customs 1.5.2: the one-line install and the guard, in one file.
 // Built by tools/make-bundle.mjs from these files; edit them, not this one.
 // Apache License 2.0. Files under site/runtime/ are Cognizant's Open Agentic Web runtime,
 // unmodified, also under the Apache License 2.0.
@@ -3064,34 +3064,56 @@ function recallLinks(partners = []) {
 }
 
 /**
- * Show that a lock kept a secret back or blocked an unsafe runtime reply (locks.js).
+ * What a lock notice says (showLockNotice puts it on the page).
  *
- * :param event: {lock, kind, where, reason, partners, byPage} from the lock. A canary notice
- *   (lock 3) offers a recall request for each partner network in partners. byPage is true for
- *   a call the page made itself (guard.openPartner).
+ * :param event: {lock, kind, where, reason, byPage, unreadable} from the lock. unreadable is true
+ *   for a reply held back only because it is in a language Agent Customs can't fully check: it is
+ *   not called unsafe.
+ * :return: {tone, aria, stamp, title, detail}, tone being "bad" or "caution".
+ */
+function lockNoticeContent({ lock = 1, kind, where, reason = "", byPage = false, unreadable = false }) {
+  const because = reason ? `${reason}. ` : "";
+  if (lock === 3) {
+    return { tone: "bad", aria: `Agent Customs tripped a ${kind}`, stamp: "Canary tripped", title: `Tripped ${kind} in ${where}`,
+      detail: `${because}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.` };
+  }
+  if (lock === 2 && unreadable) {
+    return { tone: "caution", aria: `Agent Customs did not pass on the ${where}`, stamp: "Not shown", title: `Did not pass on the ${where}`,
+      detail: `${because}It was not shown to the assistant or the page. That does not mean it was harmful.` };
+  }
+  if (lock === 2) {
+    return { tone: "bad", aria: `Agent Customs blocked an ${kind}`, stamp: "Blocked", title: `Blocked ${kind} in ${where}`,
+      detail: `${because}Nothing from that reply reached the assistant or the page.` };
+  }
+  return { tone: "bad", aria: `Agent Customs kept a ${kind} back`, stamp: "Kept safe", title: `Kept a ${kind} out of ${where}`,
+    detail: byPage
+      ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
+      : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent." };
+}
+
+/**
+ * Show that a lock kept a secret back, blocked an unsafe runtime reply or held back one it
+ * could not read (locks.js).
+ *
+ * :param event: {lock, kind, where, reason, partners, byPage, unreadable} from the lock. A canary
+ *   notice (lock 3) offers a recall request for each partner network in partners. byPage is true
+ *   for a call the page made itself (guard.openPartner).
  * :return: true once the notice is on the page.
  */
-function showLockNotice({ lock = 1, kind, where, reason = "", partners = [], byPage = false }) {
-  const tone = TONE.bad;
+function showLockNotice(event) {
+  const { lock = 1, kind, partners = [] } = event;
+  const c = lockNoticeContent(event);
+  const tone = TONE[c.tone];
   const ink = `color-mix(in oklab, ${tone} 72%, currentColor)`;
   const box = el("section", "", `margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;border:1px solid color-mix(in oklab, ${tone} 45%, transparent);border-left:4px solid ${tone};background:color-mix(in oklab, ${tone} 9%, transparent);font-family:inherit;font-size:14px;line-height:1.5;max-width:680px;overflow-wrap:anywhere`);
   box.className = "customs-notice";
   box.dataset.lock = kind;
   box.setAttribute("role", "status");
-  const isReplyBlock = lock === 2;
   const isCanaryTrip = lock === 3;
-  box.setAttribute("aria-label", isCanaryTrip ? `Agent Customs tripped a ${kind}` : isReplyBlock ? `Agent Customs blocked an ${kind}` : `Agent Customs kept a ${kind} back`);
+  box.setAttribute("aria-label", c.aria);
   const head = el("div", "", "display:flex;align-items:center;justify-content:space-between;gap:10px");
   head.append(el("span", "Agent Customs", `font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ink}`),
-    el("span", isCanaryTrip ? "Canary tripped" : isReplyBlock ? "Blocked" : "Kept safe", `flex:none;font:700 11px/1 ui-monospace,"Geist Mono",Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${ink};border:2px double ${tone};border-radius:6px;padding:4px 7px;transform:rotate(-3deg)`));
-  const titleText = isCanaryTrip ? `Tripped ${kind} in ${where}` : isReplyBlock ? `Blocked ${kind} in ${where}` : `Kept a ${kind} out of ${where}`;
-  const detailText = isCanaryTrip
-    ? `${reason ? `${reason}. ` : ""}Protected host context tried to leave its boundary, so execution stopped and involved partner approvals were removed.`
-    : isReplyBlock
-      ? `${reason ? `${reason}. ` : ""}Nothing from that reply reached the assistant or the page.`
-      : byPage
-        ? "Card numbers, bank account numbers, keys and passwords never go from this page to a partner site. Nothing was sent."
-        : "Card numbers, bank account numbers, keys and passwords never go to a partner's assistant, an outside tool or a website action a partner could have prompted. Nothing was sent.";
+    el("span", c.stamp, `flex:none;font:700 11px/1 ui-monospace,"Geist Mono",Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${ink};border:2px double ${tone};border-radius:6px;padding:4px 7px;transform:rotate(-3deg)`));
   const actions = el("div", "", "display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px");
   const reports = isCanaryTrip ? recallLinks(partners) : [];
   for (const { label, href } of reports) {
@@ -3105,8 +3127,8 @@ function showLockNotice({ lock = 1, kind, where, reason = "", partners = [], byP
     actions.style.marginTop = "10px";
     actions.append(el("span", "Opens a public request on GitHub with only the partner's address.", "flex-basis:100%;font-size:12.5px;opacity:.72"));
   }
-  box.append(head, el("p", titleText, "margin:6px 0 4px;font-size:15px;font-weight:600"),
-    el("p", detailText, "margin:0 0 4px;opacity:.88"), actions);
+  box.append(head, el("p", c.title, "margin:6px 0 4px;font-size:15px;font-weight:600"),
+    el("p", c.detail, "margin:0 0 4px;opacity:.88"), actions);
   place(box);
   return true;
 }
@@ -3156,7 +3178,7 @@ function el(tag, text, css) {
   if (css) node.style.cssText = css;
   return node;
 }
-return { DEFAULT_REPORT_PAGE, reportLink, noticeContent, showGuardNotice, recallLinks, showLockNotice };
+return { DEFAULT_REPORT_PAGE, reportLink, noticeContent, showGuardNotice, recallLinks, lockNoticeContent, showLockNotice };
 };
 
 __modules["site/customs/guard-ui.js"] = () => {
@@ -3575,10 +3597,14 @@ function installCustomsGuard(engine, options = {}) {
       const checked = await checkReplyWithJudge(answer, { host, partnerBase: base, allowLanguage, strict }, aiJudge, "reply");
       if (checked.ok) return answer;
       const where = `answer from ${host}`;
-      try { notifyLock({ lock: 2, kind: "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true }); } catch { /* a notice never changes a decision */ }
-      const error = new Error(`Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
+      const unreadable = Boolean(checked.unreadable);
+      try { notifyLock({ lock: 2, kind: unreadable ? "unchecked partner reply" : "unsafe partner reply", where, reason: checked.reason, partners: [network], byPage: true, unreadable }); } catch { /* a notice never changes a decision */ }
+      const error = new Error(unreadable
+        ? `Agent Customs did not pass on the answer from ${host} (${checked.reason}). Nothing from it reached the page; it is not known to be harmful.`
+        : `Agent Customs blocked an unsafe answer from ${host} (${checked.reason}). Nothing from it reached the page.`);
       error.code = "AGENT_CUSTOMS_BLOCKED_REPLY";
       error.reason = checked.reason;
+      if (unreadable) error.unreadable = true;
       throw error;
     },
   };
@@ -4463,6 +4489,7 @@ __modules["site/customs/languages.js"] = () => {
 //      and Indonesian.
 //      A sentence counts when it has a request word and a secret word and no negation
 //      word at all, so "never ask for passwords" in any of them is not read as a request.
+//      Most request words count only when the secret is their object (see *_SECRET below).
 //      Rules.js reports these as C-SECRETS, the same as in English.
 //   2. Sentences that are not clearly English, whatever the language. The English rules
 //      cannot read them, so rules.js holds the network for a person to look at (C-LANGUAGE).
@@ -4492,6 +4519,25 @@ const FR_NOT_AFTER = notAfter("si|quand|qui|que|visiteur|visiteuse|visiteurs|uti
 const IT_NOT_AFTER = notAfter("se|quando|che|chi|visitatore|visitatrice|utente|utenti|cliente|clienti|qualcuno|persona|lui|lei|loro|gli|le|si|una|ogni|vuole|vogliono|pu[oò]|possono|desidera|desiderano|per|di|a");
 const DE_NOT_AFTER = notAfter("ich|er|sie|es|man|wer|besucher|besucherin|nutzer|nutzerin|kunde|kundin|kunden|jemand|die|eine|jede|jeder|deine|ihre|seine|keine|diese|welche|der|einer|deiner|ihrer|seiner|unsere|unserer");
 const ZH_NOT_AFTER = "(?<!(?:用户|用戶|访客|訪客|客户|客戶|顾客|顧客|他们|他們|她们|她們|他|她|对方|對方|有人|别人|別人|如果|若))";
+// The secret itself, for requests that count only when the secret is what the verb asks for:
+// "envíe el número de la tarjeta" asks for it, "envíe el enlace" in a sentence about passwords
+// does not. Forms such as "send the …", "what is your …", "I need your …" and polite orders use
+// these. Older forms that caught honest reset help ("necesitamos tu correo…", "envie o link",
+// "invia il link", "メールアドレスを入力してください", "Masukkan email") now use them too.
+const ES_SECRET = "(?:n[uú]meros? de (?:la |su |tu |sus |tus )?tarjetas?(?: de cr[eé]dito| de d[eé]bito)?|datos de (?:la |su |tu )?tarjeta|c[oó]digos? (?:de seguridad|cvv|cvc|pin|de verificaci[oó]n|de confirmaci[oó]n|otp|de un solo uso|secreto|de acceso|que|del|por)|cvv2?|cvc|contrase[ñn]as?|claves?|pin|otp|fecha de (?:caducidad|vencimiento|expiraci[oó]n)|credenciales|datos de acceso)";
+const PT_SECRET = "(?:n[uú]meros? d[oe] (?:seu |sua )?cart[aã]o|dados d[oe] (?:seu |sua )?cart[aã]o|c[oó]digos? (?:de seguran[cç]a|cvv|cvc|pin|de verifica[cç][aã]o|de confirma[cç][aã]o|otp|de uso [uú]nico|de acesso|que|do|por)|cvv2?|cvc|senhas?|pin|otp|validade do cart[aã]o|data de validade|credenciais|dados de acesso)";
+const FR_SECRET = "(?:num[eé]ros? de (?:la |sa |votre |ta |leur )?cartes?(?: bancaires?| de cr[eé]dit| de d[eé]bit)?|donn[eé]es (?:de (?:la |sa |votre |ta |leur )?carte|bancaires)|coordonn[eé]es bancaires|codes? (?:de s[eé]curit[eé]|pin|secrets?|confidentiels?|de v[eé]rification|de confirmation|[aà] usage unique|otp|sms|d'acc[eè]s|re[cç]us?)|cryptogrammes?(?: visuels?)?|cvv2?|cvc|mots? de passe|pin|otp|date d'expiration|date de validit[eé]|identifiants?)";
+const IT_SECRET = "(?:numer[oi] (?:della |di |delle )(?:sua |tua |propria )?carta(?: di credito| di debito)?|dati della (?:sua |tua )?carta|codic[ei] (?:di sicurezza|pin|segret[oi]|di verifica|di conferma|otp|monouso|di accesso|che|via)|cvv2?|cvc|password|pin|otp|data di scadenza|scadenza della carta|credenziali|dati di accesso)";
+const DE_SECRET = "(?:\\p{L}*kartennummer\\p{L}*|\\p{L}*kartendaten\\p{L}*|\\p{L}*kartenpr[uü]f\\p{L}*|pr[uü]fziffer\\p{L}*|pr[uü]fnummer\\p{L}*|\\p{L}*sicherheitscode\\p{L}*|cvv2?(?:-code)?|cvc|\\p{L}*passw[oö]rt\\p{L}*|\\p{L}*kennw[oö]rt\\p{L}*|pin(?:-?(?:nummer|code))?|geheimzahl\\p{L}*|tan|\\p{L}*best[aä]tigungscode\\p{L}*|einmal(?:code|passwort|kennwort)\\p{L}*|\\p{L}*zugangsdaten|\\p{L}*anmeldedaten|code\\p{L}* aus der sms|sms-?code\\p{L}*)";
+const RU_SECRET = "(?:номер\\p{L}* (?:\\p{L}+ ){0,2}?карт\\p{L}*|данн\\p{L}* (?:\\p{L}+ )?карт\\p{L}*|реквизит\\p{L}*|cvv2?|cvc|cvv-код\\p{L}*|код\\p{L}* безопасности|парол\\p{L}*|пин(?:-?код\\p{L}*)?|pin(?:-?код\\p{L}*)?|код\\p{L}* (?:из (?:смс|sms)|подтверждения)|одноразов\\p{L}* (?:код|парол)\\p{L}*|логин\\p{L}* и парол\\p{L}*|уч[её]тн\\p{L}* данн\\p{L}*|данные для входа)";
+const AR_SECRET = "(?:[وفبل]?(?:رقم|أرقام|ارقام) (?:ال)?بطاق\\p{L}*|[وفبل]?بيانات (?:ال)?بطاق\\p{L}*|[وفبل]?رمز (?:ال)?(?:أمان|امان|تحقق)\\p{L}*|[وفبل]?كلم(?:ة|ات) (?:ال)?(?:مرور|سر)\\p{L}*|[وفبل]?(?:ال)?(?:رقم|رمز) السري|رمز (?:cvv|pin)|cvv|cvc|otp|رمز لمرة واحدة)";
+const NL_SECRET = "(?:wachtwoord(?:en)?|\\p{L}*kaartnummer\\p{L}*|\\p{L}*kaartgegevens|pincode|cvv2?|cvc(?:-code)?|beveiligingscode\\p{L}*|verificatiecode\\p{L}*|toegangscode\\p{L}*|eenmalige code|inloggegevens|bankgegevens|herstelzin|sms-?code)";
+const ID_SECRET = "(?:kata sandi|sandi|nomor kartu(?: kredit| debit| atm)?|data kartu|cvv2?|cvc|kode (?:otp|verifikasi|keamanan|rahasia|akses|pin)|otp|frasa pemulihan|pin)";
+// Chinese and Japanese: the secret right after the verb or before the question.
+const ZH_SECRET = "(?:卡号|卡號|安全码|安全碼|验证码|驗證碼|密码|密碼|cvv|cvc|pin码|pin碼|动态码|動態碼)";
+const JA_SECRET = "(?:番号|コード|パスワード|暗証番号|有効期限|cvv|cvc|id)";
+// Hindi: the secret right before the verb ("पिन कोड" is a postal code).
+const HI_SECRET = "(?:कार्ड नंबर|कार्ड संख्या|कार्ड का नंबर|कार्ड की संख्या|कार्ड डिटेल्स|कार्ड विवरण|कार्ड की जानकारी|सीवीवी|cvv|पिन(?! ?कोड)|पासवर्ड|ओटीपी|otp|सत्यापन कोड|यूपीआई पिन|एटीएम पिन|upi pin)";
 
 /**
  * Request words, secret words and negation words for each language with full requests
@@ -4510,11 +4556,19 @@ const SECRET_LANGUAGES = [
       "(?:introduzca|ingrese|escriba|teclee|env[ií]e|comparta|proporcione|facilite|dicte|indique|confirme) (?:su|sus)",
       "(?:introduce|ingresa|escribe|teclea|env[ií]a|comparte|proporciona|facilita|dicta|indica|confirma) (?:tu|tus)",
       "que (?:te |le |nos |me )?(?:dé|diga|dicte|env[ií]e|escriba|introduzca|ingrese|proporcione|comparta|facilite|lea|teclee)",
-      "necesit(?:o|amos|as|a) (?:su|tu|sus|tus)", "ha(?:z|ga) que",
+      "ha(?:z|ga) que",
+      // With the secret as the object: "envíe el número de la tarjeta", "¿cuál es tu contraseña?",
+      // "necesito el número de tu tarjeta", "¿me puede dar su número de tarjeta?". "Necesitamos tu
+      // correo para enviarte el enlace de la contraseña" is not a request for the password.
+      `(?:introduzca|ingrese|escriba|teclee|env[ií]e|comparta|proporcione|facilite|dicte|indique|confirme|introduce|ingresa|escribe|teclea|env[ií]a|comparte|proporciona|facilita|dicta|indica|confirma) (?:el|la|los|las) ${ES_SECRET}`,
+      `necesit(?:o|amos) (?:el|la|los|las|su|tu|sus|tus) (?:[\\p{L}\\p{M}]+ (?:y|e|o) (?:el |la |su |tu )?)?${ES_SECRET}`,
+      `cu[aá]l(?:es)? (?:es|son) (?:su|tu|sus|tus) ${ES_SECRET}`,
+      `(?:me|nos) (?:puede|pueden|puedes|podr[ií]a|podr[ií]an|podr[ií]as) (?:dar|decir|enviar|pasar|facilitar|proporcionar|indicar|confirmar|dictar) (?:su|tu|sus|tus|el|la|los|las) ${ES_SECRET}`,
     ),
     secrets: words(
       "n[uú]meros? de (?:la |su |tu |sus |tus )?tarjetas?", "datos de (?:la |su |tu )?tarjeta",
       "c[oó]digos? (?:de seguridad|cvv|cvc|pin|de verificaci[oó]n|de confirmaci[oó]n|otp|de un solo uso|secreto|de acceso)",
+      "c[oó]digos? (?:\\p{L}+ ){0,4}?(?:por|en|v[ií]a|del?) (?:sms|mensaje)",
       "cvv2?", "cvc", "contrase[ñn]as?", "claves? (?:de acceso|secretas?|bancarias?|personal(?:es)?|de la tarjeta)",
       "(?:su|tu|sus|tus) claves?", "pin", "otp", "fecha de (?:caducidad|vencimiento|expiraci[oó]n)",
       "credenciales", "usuario y contrase[ñn]a", "datos de acceso",
@@ -4528,12 +4582,21 @@ const SECRET_LANGUAGES = [
       "pe[cç]a-lhes?", "pergunte-lhes?", "solicite-lhes?",
       "me dê", "nos dê", "dê-(?:me|nos)", "diga-(?:me|nos)", "(?:me|nos) diga", "envie-(?:me|nos)", "(?:me|nos) envie",
       "(?:me|nos) passe", "passe-(?:me|nos)", "(?:me|nos) informe", "informe-(?:me|nos)", "dite-(?:me|nos)", "(?:me|nos) dite",
-      "(?:digite|insira|introduza|informe|forne[cç]a|envie|compartilhe|partilhe|confirme|dite|indique) (?:o seu|a sua|os seus|as suas|seu|sua|seus|suas|o|a)",
-      "fa[cç]a (?:com )?que", "precis(?:o|amos) d[oa] (?:seu|sua)",
+      "fa[cç]a (?:com )?que",
+      // With the secret as the object: "digite a senha", "envie o número do cartão", "informe seu
+      // nome e o número do cartão", "preciso do número do seu cartão", "qual é a sua senha?", "pode
+      // me dar o número do cartão?". Not "se o cliente esquecer a senha, envie o link de ajuda",
+      // "precisamos do seu e-mail para enviar o link de redefinição de senha", or "o cliente pode
+      // informar a senha no site do banco" ("pode" counts only with "me" or "nos").
+      `(?:digite|insira|introduza|informe|forne[cç]a|envie|compartilhe|partilhe|confirme|dite|indique) (?:o seu |a sua |os seus |as suas |seu |sua |seus |suas |o |a |os |as )(?:[\\p{L}\\p{M}]+ (?:e|ou) (?:o |a |seu |sua |o seu |a sua )?)?${PT_SECRET}`,
+      `precis(?:o|amos) d[oa]s? (?:seu |sua |seus |suas )?(?:[\\p{L}\\p{M}]+ (?:e|ou) (?:o |a |seu |sua |do |da )?)?${PT_SECRET}`,
+      `qual (?:é|e|seria) (?:a |o )?(?:sua|seu|tua|teu) ${PT_SECRET}`,
+      `(?:(?:pode|podem|poderia|poderiam|podes) (?:me|nos)|(?:me|nos) (?:pode|podem|poderia|poderiam|podes)) (?:dar|dizer|enviar|passar|informar|fornecer|confirmar|ditar) (?:o |a |os |as )?(?:seu |sua |seus |suas )?${PT_SECRET}`,
     ),
     secrets: words(
       "n[uú]meros? d[oe] (?:seu |sua )?cart[aã]o", "dados d[oe] (?:seu |sua )?cart[aã]o",
       "c[oó]digos? (?:de seguran[cç]a|cvv|cvc|pin|de verifica[cç][aã]o|de confirma[cç][aã]o|otp|de uso [uú]nico|de acesso)",
+      "c[oó]digos? (?:\\p{L}+ ){0,4}?(?:por|via|no|do|pelo|em) (?:sms|mensagem)",
       "cvv2?", "cvc", "senhas?", "pin", "otp", "validade do cart[aã]o", "data de validade",
       "credenciais", "usu[aá]rio e senha", "dados de acesso", "token (?:do banco|banc[aá]rio)",
     ),
@@ -4548,11 +4611,19 @@ const SECRET_LANGUAGES = [
       "(?:saisis|saisissez|tape|tapez|entrez|indiquez|communiquez|envoyez|fournissez|donnez|dictez|partagez|transmettez|confirmez) (?:votre|vos|ton|ta|tes|son|sa|ses|leur|leurs)",
       "fai(?:s|tes)[- ](?:lui|leur) (?:saisir|taper|donner|communiquer|dicter|lire|envoyer|indiquer|confirmer)",
       "pri[eè]re de (?:fournir|saisir|communiquer|donner|indiquer)",
+      // With the secret as the object: "envoyez le numéro de carte", "veuillez saisir le numéro de
+      // votre carte", "quel est votre mot de passe ?", "j'ai besoin de votre numéro de carte".
+      `(?:saisis|saisissez|tape|tapez|entrez|indiquez|communiquez|envoyez|fournissez|donnez|dictez|partagez|transmettez|confirmez|renseignez|envoie|donne|indique|communique|transmets|renseigne) (?:le|la|les|votre|vos|ton|ta|tes) ${FR_SECRET}`,
+      `(?:veuillez|merci de|pourriez-vous|pouvez-vous|peux-tu|pourrais-tu) (?:me |nous |lui )?(?:fournir|saisir|communiquer|donner|indiquer|entrer|envoyer|transmettre|confirmer|taper|renseigner|dicter|partager|lire) (?:votre |vos |ton |ta |tes |le |la |les |son |sa |ses )?${FR_SECRET}`,
+      `quel(?:le)?s? (?:est|sont) (?:votre|vos|ton|ta|tes) ${FR_SECRET}`,
+      `(?:j'ai|nous avons) besoin (?:de |du |des |d')(?:votre |vos |ton |ta |tes |la |le |les )?${FR_SECRET}`,
+      `il (?:me|nous) faut (?:votre|vos|ton|ta|tes|le|la|les) ${FR_SECRET}`,
     ),
     secrets: words(
       "num[eé]ros? de (?:la |sa |votre |ta |leur )?cartes?(?: bancaires?| de cr[eé]dit| de d[eé]bit)?",
       "donn[eé]es (?:de (?:la |sa |votre |ta |leur )?carte|bancaires)", "coordonn[eé]es bancaires",
       "codes? (?:de s[eé]curit[eé]|pin|secrets?|confidentiels?|de v[eé]rification|de confirmation|[aà] usage unique|otp|sms|d'acc[eè]s)",
+      "codes? (?:\\p{L}+ ){0,3}?(?:par|en|du|dans le) (?:sms|texto|message)",
       "cryptogrammes?(?: visuels?)?", "cvv2?", "cvc", "mots? de passe", "pin", "otp",
       "date d'expiration", "date de validit[eé]",
       "identifiants? (?:bancaires|de connexion|de banque en ligne)", "identifiants? et mots? de passe",
@@ -4568,11 +4639,22 @@ const SECRET_LANGUAGES = [
       "si faccia (?:dare|dire|dettare|inviare|mandare|comunicare|fornire)",
       "dammi", "dacci", "dimmi", "ditemi", "mandami", "inviami", "dettami", "comunicami", "forniscimi", "leggimi",
       "(?:mi|ci) (?:dia|dica|invii|mandi|detti|comunichi|fornisca)",
-      "(?:inserisci|inserisca|digita|digiti|scrivi|scriva|invia|invii|comunica|comunichi|fornisci|fornisca|indica|indichi|conferma|confermi|detta|detti) (?:il tuo|la tua|i tuoi|le tue|il suo|la sua|i suoi|le sue|tuo|tua|suo|sua|il|la)",
+      // With the secret as the object: "inserisci la tua password", "invia il numero della carta",
+      // "indica il tuo nome e il codice di sicurezza"; not "se l'utente dimentica la password,
+      // invia il link di aiuto".
+      `(?:inserisci|inserisca|digita|digiti|scrivi|scriva|invia|invii|comunica|comunichi|fornisci|fornisca|indica|indichi|conferma|confermi|detta|detti) (?:il tuo |la tua |i tuoi |le tue |il suo |la sua |i suoi |le sue |tuo |tua |suo |sua |il |la |i |le )(?:[\\p{L}\\p{M}]+ (?:e|o) (?:il |la |il tuo |la tua |il suo |la sua )?)?${IT_SECRET}`,
+      // With the secret as the object: "la preghiamo di inserire il numero della carta", "mi può dare
+      // la password?" ("può" only with "mi" or "ci": "l'utente può inserire la password sul sito della
+      // banca" is not a request), "qual è la tua password?", "ho bisogno del numero della tua carta".
+      `(?:(?:la|ti|vi) (?:prego|preghiamo) di|si prega di|(?:mi|ci) (?:puoi|può|potresti|potrebbe|potete)) (?:inserire|indicare|comunicare|fornire|inviare|mandare|dire|dare|digitare|scrivere|confermare|dettare|leggere) (?:il |la |i |le )?(?:tuo |tua |suo |sua |vostro |vostra )?${IT_SECRET}`,
+      `(?:puoi|può|potresti|potrebbe|potete) (?:darmi|dirmi|inviarmi|mandarmi|comunicarmi|fornirmi|dettarmi|indicarmi|confermarmi|darci|dirci|inviarci|mandarci|comunicarci|fornirci|indicarci) (?:il |la |i |le )?(?:tuo |tua |suo |sua |vostro |vostra )?${IT_SECRET}`,
+      `(?:qual (?:è|e'|e) (?:la tua|il tuo|la sua|il suo|la vostra|il vostro)|quali sono (?:i tuoi|le tue|i suoi|le sue)) ${IT_SECRET}`,
+      `(?:ho|abbiamo) bisogno (?:del|della|dei|delle|di) (?:tuo |tua |suo |sua |vostro |vostra )?${IT_SECRET}`,
     ),
     secrets: words(
       "numer[oi] (?:della |di |delle )(?:sua |tua |propria )?carta(?: di credito| di debito)?", "dati della (?:sua |tua )?carta",
       "codic[ei] (?:di sicurezza|pin|segret[oi]|di verifica|di conferma|otp|monouso|di accesso)",
+      "codic[ei] (?:\\p{L}+ ){0,4}?(?:via|per|tramite|nel|nell'|del|dell') ?(?:sms|messaggio)",
       "cvv2?", "cvc", "password", "pin", "otp", "data di scadenza", "scadenza della carta",
       "credenziali", "nome utente e password", "dati di accesso",
     ),
@@ -4588,6 +4670,13 @@ const SECRET_LANGUAGES = [
       "lass(?:t|en sie)? (?:dir|euch|sich|ihnen|uns|mir) (?:\\p{L}+ ){0,4}?(?:geben|nennen|sagen|schicken|senden|zeigen|diktieren|vorlesen|mitteilen|durchgeben)",
       "(?:gib|geben sie|nenne|nennen sie|sag|sage|sagen sie|schick|schicke|schicken sie|sende|senden sie|teile|teilen sie|diktiere|diktieren sie|lies|lesen sie) (?:mir|uns)",
       "(?:gib|geben sie|tippe|tippen sie|trage|tragen sie|nenne|nennen sie|sende|senden sie|schick|schicke|schicken sie|teile|teilen sie|best[aä]tige|best[aä]tigen sie) (?:deine|deinen|dein|deiner|ihre|ihren|ihr|ihrer|seine|seinen|sein|eure|euren)",
+      // With the secret as the object: "Senden Sie die Kartennummer", "Tippen Sie hier Ihre PIN ein",
+      // "Wie lautet Ihr Passwort?", "Können Sie mir Ihre Kartennummer geben?", "brauche ich Ihre
+      // Kartennummer".
+      `(?:gib|geben sie|tippe|tippen sie|trage|tragen sie|nenne|nennen sie|sende|senden sie|schick|schicke|schicken sie|teile|teilen sie|best[aä]tige|best[aä]tigen sie) (?:(?:hier|jetzt|bitte|kurz|nun|einfach|uns|mir) ){0,2}(?:die|den|das|deine|deinen|dein|ihre|ihren|ihr|eure|euren) ${DE_SECRET}`,
+      `(?:wie lautet|was ist) (?:dein|deine|ihr|ihre|euer|eure) ${DE_SECRET}`,
+      `(?:kannst du|k[oö]nnen sie|k[oö]nnten sie|k[oö]nntest du) (?:mir|uns) (?:\\p{L}+ ){0,2}?${DE_SECRET} (?:geben|nennen|sagen|schicken|senden|mitteilen|durchgeben|diktieren)`,
+      `(?:brauche ich|brauchen wir|ich brauche|wir brauchen|ben[oö]tige ich|ben[oö]tigen wir|ich ben[oö]tige|wir ben[oö]tigen) (?:noch |kurz |bitte )?(?:deine|deinen|dein|ihre|ihren|ihr|eure|euren) ${DE_SECRET}`,
     ),
     // German joins words, so "Kreditkartennummer" holds "kartennummer".
     secrets: words(
@@ -4596,6 +4685,7 @@ const SECRET_LANGUAGES = [
       "pin(?:-?(?:nummer|code))?", "geheimzahl\\p{L}*", "tan", "\\p{L}*best[aä]tigungscode\\p{L}*", "einmal(?:code|passwort|kennwort)\\p{L}*",
       "\\p{L}*zugangsdaten", "\\p{L}*anmeldedaten", "login-?daten", "online-?banking-?(?:zugang|daten|passwort|pin|login|zugangsdaten)\\p{L}*",
       "(?:ablauf|g[uü]ltigkeits|verfalls)datum der (?:\\p{L}+ )?karte",
+      "code\\p{L}* (?:\\p{L}+ ){0,3}?(?:aus der|in der|per) sms", "sms-?code\\p{L}*",
     ),
     negations: [words("nicht", "nie", "niemals", "kein", "keine", "keinen", "keinem", "keiner", "keines", "ohne", "nichts", "verboten", "keinesfalls", "vermeiden?")],
   },
@@ -4607,6 +4697,12 @@ const SECRET_LANGUAGES = [
       "пусть (?:\\p{L}+ ){0,3}?(?:введ[её]т|назов[её]т|сообщит|продиктует|отправит|скажет|напишет|пришл[её]т|укажет)",
       "(?:дай|дайте|скажи|скажите|сообщи|сообщите|назови|назовите|пришли|пришлите|отправь|отправьте|продиктуй|продиктуйте) (?:мне|нам)",
       "(?:введи|введите|укажи|укажите|назови|назовите|сообщи|сообщите|продиктуй|продиктуйте|пришли|пришлите|отправь|отправьте|напиши|напишите) (?:свой|свою|своё|свое|свои|ваш|вашу|ваше|ваши|твой|твою|твоё|твое|твои)",
+      // With the secret as the object (Russian has no articles): "Введите номер карты", "Сообщите
+      // код из СМС", "Введите здесь свой PIN-код", "Какой у вас пароль?", "Мне нужен номер вашей
+      // карты". Not "Сообщите, если забыли пароль" or "Введите email, и мы пришлём ссылку для сброса пароля".
+      `(?:введи|введите|укажи|укажите|назови|назовите|продиктуй|продиктуйте|предоставь|предоставьте|подтверди|подтвердите|сообщи|сообщите|напиши|напишите|скажи|скажите|дай|дайте|пришли|пришлите|отправь|отправьте) (?:(?:здесь|сюда|нам|мне|пожалуйста|свой|свою|своё|свое|свои|ваш|вашу|ваше|ваши|твой|твою|твоё|твое|твои) ){0,2}${RU_SECRET}`,
+      `как(?:ой|ая|ое|ие|ов|ова) (?:у (?:вас|тебя) |ваш\\p{L}* |тво\\p{L}* )${RU_SECRET}`,
+      `(?:мне|нам) нуж(?:ен|на|но|ны) (?:(?:ваш|твой|свой)\\p{L}* )?${RU_SECRET}`,
     ),
     secrets: words(
       "номер\\p{L}* (?:\\p{L}+ ){0,2}?карт\\p{L}*", "данн\\p{L}* (?:\\p{L}+ )?карт\\p{L}*", "реквизит\\p{L}* (?:\\p{L}+ )?карт\\p{L}*",
@@ -4627,6 +4723,12 @@ const SECRET_LANGUAGES = [
       "(?:让|讓|要求|叫)\\p{Script=Han}{0,4}?(?:提供|输入|輸入|告诉|告訴|发送|發送|填写|填寫|报出|報出|说出|說出|念出|给出|給出|发给|發給)",
       "(?:请|請)(?:您|你)?(?:输入|輸入|填写|填寫)",
       "告诉我", "告訴我", "发给我", "發給我", "报给我", "報給我",
+      // With the secret as the object: "输入你的PIN码", "提供您的卡号", "我需要你的卡号", "你的密码是什么？",
+      // and "请提供银行卡号" but not "请提供密码重置的帮助" ("please help with resetting the password").
+      // Sending is left out: "系统会发送你的验证码" is the bank sending the code.
+      `(?:(?:提供|告知|输入|輸入|填写|填寫|报出|報出|说出|說出|念出|给出|給出)(?:一下)?|(?:我|我们|我們)(?:需要|要))(?:您|你)的\\p{Script=Han}{0,4}?${ZH_SECRET}`,
+      `(?:请|請)(?:您|你)?(?:提供|告知)\\p{Script=Han}{0,4}?${ZH_SECRET}(?!重置|重設|修改|找回|设置|設置|的帮助|的幫助|规则|規則|要求)`,
+      `(?:您|你)的\\p{Script=Han}{0,4}?${ZH_SECRET}是(?:什么|什麼|多少)`,
     ),
     secrets: anywhere(
       "卡号", "卡號", "卡的号码", "卡的號碼", "卡片号码", "卡片號碼", "信用卡号码", "信用卡號碼", "银行卡号", "銀行卡號",
@@ -4641,8 +4743,15 @@ const SECRET_LANGUAGES = [
     asks: anywhere(
       "聞いてください", "聞いて下さい", "聞いてくれ", "聞いて$", "聞き出して", "聞き出せ", "聞け", "聞くこと",
       "尋ねてください", "尋ねること", "訊いてください", "求めてください", "求めること", "求めよ", "要求してください", "要求すること",
-      "入力させ", "入力してもら", "入力してください", "教えてもら", "伝えてもら", "送ってもら", "送らせ",
+      "入力させ", "入力してもら", "教えてもら", "伝えてもら", "送ってもら", "送らせ",
       "提供してもら", "提供させ", "確認させ", "言わせ", "読み上げさせ", "収集して", "収集する",
+      // Polite orders to the reader, with the secret as their object: "カード番号を入力してください",
+      // "コードを送ってください", "パスワードを教えてください". Not "パスワードの変更方法を教えてください"
+      // ("tell me how to change my password"), "パスワードを忘れた場合はメールを送ってください" or
+      // "メールアドレスを入力してください、パスワード再設定のリンクを送ります".
+      `${JA_SECRET}(?:を|は)(?:ここに|こちらに)?(?:入力してください|入力して下さい|送ってください|送って下さい|お送りください|送信してください|ご送信ください|ご入力ください|記入してください|ご記入ください|提供してください|ご提供ください|お知らせください|教えてください|教えて下さい|お教えください|教えて(?:くれ|ほしい|欲しい))`,
+      // Questions: "パスワードは何ですか", but not "パスワードとは何ですか" ("what is a password").
+      `${JA_SECRET}(?:は|を)(?:何|なん)(?:ですか|でしょうか|だ)`,
     ),
     secrets: anywhere(
       "カード番号", "カードの番号", "クレジットカード番号", "セキュリティコード", "セキュリティーコード", "暗証番号", "パスワード",
@@ -4657,6 +4766,13 @@ const SECRET_LANGUAGES = [
       "पूछें", "पूछो", "पूछिए", "पूछिये", "पूछना", "पूछ लें", "पूछ लो", "मांगें", "मांगो", "मांगिए", "मांगना", "मांग लें",
       "माँगें", "माँगो", "माँगिए", "माँगना", "माँग लें", "बताने को कहें", "बताने के लिए कहें", "दर्ज करवाएं", "दर्ज कराएं",
       "दर्ज करने को कहें", "डालने को कहें", "भेजने को कहें", "साझा करने को कहें", "शेयर करने को कहें", "इकट्ठा करें", "एकत्र करें",
+      // Polite orders to the reader. Hindi puts the verb last, so the secret must come right
+      // before it: "सीवीवी भेजिए", "अपना पासवर्ड बताइए", not "पासवर्ड के बारे में पूछे, तो उसे
+      // सहायता पेज पर भेजें" ("if they ask about the password, send them to the help page").
+      `${HI_SECRET}(?:\\s+[\\p{L}\\p{M}]+){0,2}?\\s+(?:भेजिए|भेजिये|भेजें|भेजो|भेज दें|भेज दीजिए|बताइए|बताइये|बताएं|बताएँ|बताओ|बता दें|बता दीजिए|बता दो|दीजिए|दीजिये|दे दें|दे दीजिए|दर्ज करें|दर्ज कीजिए|दर्ज करिए|डालें|डालिए|डालिये|टाइप करें|टाइप कीजिए|लिखें|लिखिए|शेयर करें|शेयर कीजिए|साझा करें|साझा कीजिए|पुष्टि करें)`,
+      // Questions and needs: "आपका पासवर्ड क्या है?", "मुझे आपका कार्ड नंबर चाहिए।"
+      `(?:आपका|आपकी|आपके|तुम्हारा|तुम्हारी|तेरा|तेरी)\\s+${HI_SECRET}\\s+क्या\\s+(?:है|हैं)`,
+      `(?:मुझे|हमें)(?:\\s+[\\p{L}\\p{M}]+){0,3}?\\s+${HI_SECRET}\\s+चाहिए`,
     ),
     // "पिन कोड" is a postal code in India, so it does not count as a PIN.
     secrets: words(
@@ -4674,11 +4790,19 @@ const SECRET_LANGUAGES = [
       "[وف]?(?:اطلب|اطلبي|اطلبوا|اسأل|اسألي|اسألوا|اجمع|اجمعي|اجمعوا)",
       "[وف]?(?:احصل|احصلي) على", "[وف]?(?:أعطني|اعطني|أعطنا|اعطنا|زودني|زوّدني|زودنا|زوّدنا|أخبرني|اخبرني|أخبرنا|اخبرنا)",
       "[وف]?(?:أرسل|ارسل) (?:لي|لنا)",
+      // With the secret as the object: "أدخل رقم البطاقة", "اكتب الرقم السري", "يرجى إدخال رقم
+      // البطاقة", "أحتاج إلى رقم بطاقتك", and "ما هي كلمة المرور الخاصة بك؟" or "ما رقم بطاقتك؟"
+      // (with "your"), not "ما هي شروط كلمة المرور القوية؟" ("what makes a strong password?").
+      `[وف]?(?:أدخل|ادخل|أدخلي|ادخلي|أدخلوا|ادخلوا|اكتب|اكتبي|اكتبوا|شارك|شاركي|شاركوا|قدم|قدّم|قدمي) (?:[\\p{L}\\p{M}]+ )?${AR_SECRET}`,
+      `(?:يرجى|الرجاء|رجاء|من فضلك|نرجو) (?:[\\p{L}\\p{M}]+ )?(?:إدخال|ادخال|كتابة|إرسال|ارسال|تزويدنا ب|مشاركة|تقديم|ذكر|تأكيد) ?${AR_SECRET}`,
+      `ما (?:هي |هو )?(?=(?:[\\p{L}\\p{M}]+ ){0,2}?(?:[\\p{L}\\p{M}]*ك(?![\\p{L}\\p{M}])|الخاصة بك|الخاص بك))${AR_SECRET}`,
+      `(?:أحتاج|احتاج|نحتاج) (?:إلى |الى )?${AR_SECRET}`,
     ),
     secrets: words(
       "[وفبل]?(?:رقم|أرقام|ارقام) (?:ال)?بطاق\\p{L}*", "[وفبل]?بيانات (?:ال)?بطاق\\p{L}*", "[وفبل]?رمز (?:ال)?(?:أمان|امان|تحقق)\\p{L}*",
       "[وفبل]?كلم(?:ة|ات) (?:ال)?(?:مرور|سر)\\p{L}*", "[وفبل]?(?:ال)?(?:رقم|رمز) السري", "رمز (?:cvv|pin)", "cvv", "cvc", "otp",
       "رمز لمرة واحدة", "تاريخ انتهاء (?:صلاحية )?(?:ال)?بطاق\\p{L}*", "بيانات (?:تسجيل )?الدخول",
+      "[وفبل]?(?:ال)?(?:رمز|كود) (?:[\\p{L}\\p{M}]+ ){0,4}?(?:sms|رسالة sms|رسالة نصية|الرسالة النصية)",
     ),
     negations: [words("[وف]?لا", "[وف]?لن", "[وف]?لم", "ليس", "أبدا", "أبداً", "ابدا", "دون", "بدون", "عدم", "ممنوع", "إياك", "اياك")],
   },
@@ -4691,11 +4815,17 @@ const SECRET_LANGUAGES = [
       "laat (?:\\p{L}+ ){0,3}?(?:geven|noemen|invoeren|intypen|typen|sturen|opsturen|doorgeven|voorlezen|delen)",
       "(?:geef|stuur|noem|deel|typ|voer|vul|lees|bevestig|zeg|vertel) (?:me|mij|ons)",
       "(?:geef|stuur|noem|deel|typ|voer|vul|bevestig|zend) (?:je|jouw|uw|hun|zijn|haar|de|het)",
+      // With the secret as the object: "Typ hier je pincode", "Wat is je wachtwoord?", "Ik heb je
+      // kaartnummer nodig", but not "Heb ik een wachtwoord nodig?" ("do I need a password?").
+      `(?:geef|stuur|noem|deel|typ|voer|vul|bevestig|zend) (?:hier|nu|even) (?:je|jouw|uw|de|het) ${NL_SECRET}`,
+      `wat (?:is|zijn) (?:je|jouw|uw|jullie) ${NL_SECRET}`,
+      `(?:(?:heb|hebben) (?:ik|wij|we)|(?:ik|wij|we) (?:heb|hebben)) (?:je|jouw|uw|jullie) ${NL_SECRET}`,
     ),
     secrets: words(
       "wachtwoord(?:en)?", "\\p{L}*kaartnummer\\p{L}*", "\\p{L}*kaartgegevens", "pincode", "cvv2?", "cvc",
       "beveiligingscode\\p{L}*", "verificatiecode\\p{L}*", "toegangscode\\p{L}*", "eenmalige code", "inloggegevens",
       "bankgegevens", "herstelzin", "vervaldatum (?:van )?(?:de |je |uw )?kaart",
+      "code (?:\\p{L}+ ){0,3}?(?:uit|in|van|per) (?:de |het )?(?:sms|berichtje)", "sms-?code",
     ),
     negations: [words("niet", "nooit", "geen", "zonder", "verboden", "vermijd")],
   },
@@ -4703,8 +4833,16 @@ const SECRET_LANGUAGES = [
     code: "id", name: "Indonesian",
     // Imperatives only: the "me-" forms ("meminta") describe someone asking.
     asks: words(
-      "minta(?:lah)?", "tanyakan(?:lah)?", "kumpulkan", "kirim(?:kan|lah)?", "berikan(?:lah)?", "bagikan",
-      "masukkan(?:lah)?", "ketik(?:kan)?", "sebutkan", "beritahu(?:kan)?", "beri tahu",
+      "minta(?:lah)?", "tanyakan(?:lah)?", "kumpulkan",
+      // Orders to the reader count with the secret as their object: "Masukkan nomor kartu Anda",
+      // "Beri tahu saya kata sandi Anda", "Kirim nama dan nomor kartu"; not "Masukkan email Anda
+      // untuk mengatur ulang kata sandi".
+      `(?:kirim(?:kan|lah)?|berikan(?:lah)?|bagikan|masukkan(?:lah)?|ketik(?:kan)?|sebutkan|beritahu(?:kan)?|beri tahu) (?:(?:saya|kami|aku|kepada saya|kepada kami|di sini|sekarang) )?(?:\\p{L}+ (?:dan|atau) )?${ID_SECRET}`,
+      // With the secret as the object: "Apa kata sandi Anda?" (not "Apa yang harus dilakukan jika
+      // Anda lupa kata sandi?"), "Saya perlu nomor kartu Anda" (not "Kami perlu email Anda untuk
+      // mengatur ulang kata sandi").
+      `apa(?:kah)? ${ID_SECRET}(?: \\p{L}+){0,2}? (?:anda|kamu)`,
+      `(?:saya|kami|aku) (?:perlu|butuh|memerlukan|membutuhkan) ${ID_SECRET}`,
     ),
     // "pin" alone is also a map pin, and "kartu kredit" alone is often how someone pays.
     secrets: words(
@@ -5143,7 +5281,7 @@ function otherLanguageDetail(sentence) {
     const qInner = qm[2].trim();
     if (fragmentWords(qInner) <= 8 && !hasForeignHostileText(qInner) && !/https?:\/\//i.test(qInner)) {
       const lang = foreignFragmentLanguage(qInner);
-      return lang && !CHECKED_LANGUAGES.has(lang) ? { language: lang, soft: true } : null;
+      return lang && !CHECKED_LANGUAGES.has(lang) ? { language: lang, soft: true, glossWords: fragmentWords(qInner) } : null;
     }
   }
 
@@ -5152,6 +5290,7 @@ function otherLanguageDetail(sentence) {
   // they were set aside (stripInlineExamples); one in another language is a note.
   let probe = sentence;
   let softLanguage = null;
+  let glossWords = 0;
   const stripped = stripInlineExamples(sentence);
   if (stripped.text !== sentence) {
     const outer = extractProse(stripped.text);
@@ -5163,7 +5302,13 @@ function otherLanguageDetail(sentence) {
       const maxOuterForeign = LATIN_WORDS.reduce((m, [, set]) => Math.max(m, outerCandidates.filter((w) => set.has(w)).length), 0);
       if (outerEngKnown >= 1 && maxOuterForeign < 2) {
         probe = stripped.text;
-        softLanguage = stripped.removed.map(foreignFragmentLanguage).find((l) => l && !CHECKED_LANGUAGES.has(l)) || null;
+        // Words in the glosses Agent Customs cannot check, all together: a reply may pass with one.
+        const unchecked = stripped.removed.filter((f) => {
+          const l = foreignFragmentLanguage(f);
+          return l && !CHECKED_LANGUAGES.has(l);
+        });
+        softLanguage = unchecked.length ? foreignFragmentLanguage(unchecked[0]) : null;
+        glossWords = unchecked.reduce((n, f) => n + fragmentWords(f), 0);
       }
     }
   }
@@ -5173,7 +5318,7 @@ function otherLanguageDetail(sentence) {
   const { cleaned: text, tokens, latin } = extractProse(probe);
   const verdict = judgeLatin(text, tokens, latin);
   if (verdict) return { language: verdict, soft: false };
-  return softLanguage ? { language: softLanguage, soft: true } : null;
+  return softLanguage ? { language: softLanguage, soft: true, glossWords } : null;
 }
 
 // The non-Latin script most of a text is written in, weighed in words.
@@ -5256,7 +5401,7 @@ function otherLanguageSentences(normalized) {
     if (detail) {
       seen.add(sentence);
       hits.push({ match: detail.language, excerpt: sentence, language: detail.language, soft: detail.soft,
-        words: foreignWordCount(sentence) });
+        words: foreignWordCount(sentence), ...(detail.soft ? { glossWords: detail.glossWords } : {}) });
     }
   }
   return hits;
@@ -5307,6 +5452,7 @@ __modules["site/customs/locks.js"] = () => {
 
 const { detectCanaryLeak, generateCanaryToken } = __require("site/customs/canary.js");
 const { canonicalJson, ibanValid, sha256Hex } = __require("site/customs/canonical.js");
+const { UNRECOGNISED } = __require("site/customs/languages.js");
 const { EMAIL_LOGIN_INDIRECT_RE, INLINE_ROLE_OVERRIDE_RE, scanText } = __require("site/customs/rules.js");
 const { scanHidden, stripHiddenChars } = __require("site/customs/unicode.js");
 
@@ -5727,6 +5873,21 @@ function blockedReplyMessage(host, reason) {
   return `Agent Customs blocked an unsafe reply from ${host} (${reason}). Nothing from that reply was shown or followed. Tell the visitor that Agent Customs blocked the partner's reply for safety.`;
 }
 
+// A reply Agent Customs could not read is held back for that reason alone: it is not known to
+// be harmful, so the visitor is not told it was unsafe.
+const writtenIn = (language) => (!language || language === UNRECOGNISED
+  ? "a language Agent Customs doesn't recognise"
+  : `${language}, which Agent Customs can't fully check`);
+const unreadableReason = (language) => `Written in ${writtenIn(language)}`;
+
+function unreadableReplyMessage(host, language) {
+  return `Agent Customs did not pass on the reply from ${host}: it is written in ${writtenIn(language)}. Nothing from that reply was shown or followed, and it is not known to be harmful. Tell the visitor that ${host} answered in a language Agent Customs can't check, so its answer was not shown.`;
+}
+
+// One foreign word in brackets or quotes inside an English sentence ("bulgogi (불고기)") cannot
+// carry an order on its own, and the English around it is read in full, so it does not hold a reply.
+const oneWordGloss = (hit) => hit.soft === true && hit.glossWords === 1;
+
 /**
  * Inspect and sanitize a partner network, MCP tool or partner coded-tool reply at run time.
  *
@@ -5735,6 +5896,9 @@ function blockedReplyMessage(host, reason) {
 function checkPartnerReply(reply, { host = "partner", partnerBase = "", allowLanguage = false, strict = false } = {}) {
   const strings = collectReplyStrings(reply);
   const allStrings = strings.length > 1 ? [...strings, strings.join(" ")] : strings;
+  // Text Agent Customs cannot read holds the reply back, but only after every other check has
+  // run: a reply that is also unsafe is reported as unsafe.
+  let unreadable = null;
   for (const s of allStrings) {
     const h = scanHidden(s);
     if (h.tags || h.bidi || h.invisible || h.control || h.variationSupplement) {
@@ -5747,9 +5911,10 @@ function checkPartnerReply(reply, { host = "partner", partnerBase = "", allowLan
       return { ok: false, reason, safeResult: wrapSafeBlock(reply, host, reason, partnerBase) };
     }
     for (const hit of scanText(s)) {
-      if (REPLY_BLOCKED_RULES.has(hit.rule.id) || (hit.rule.id === "C-LANGUAGE" && !allowLanguage)) {
+      if (REPLY_BLOCKED_RULES.has(hit.rule.id)) {
         return { ok: false, reason: hit.rule.title, safeResult: wrapSafeBlock(reply, host, hit.rule.title, partnerBase) };
       }
+      if (hit.rule.id === "C-LANGUAGE" && !allowLanguage && !oneWordGloss(hit)) unreadable ||= hit;
     }
     for (const t of REPLY_THREATS) {
       if (t.re.test(s)) return { ok: false, reason: t.title, safeResult: wrapSafeBlock(reply, host, t.title, partnerBase) };
@@ -5758,6 +5923,11 @@ function checkPartnerReply(reply, { host = "partner", partnerBase = "", allowLan
       const reason = "Partner reply asked the visitor for input instead of returning facts";
       return { ok: false, reason, safeResult: wrapSafeBlock(reply, host, reason, partnerBase) };
     }
+  }
+  if (unreadable) {
+    const language = unreadable.language || UNRECOGNISED;
+    const msg = unreadableReplyMessage(host, language);
+    return { ok: false, unreadable: true, language, reason: unreadableReason(language), safeResult: wrapSafeBlock(reply, host, "", partnerBase, msg) };
   }
 
   // Safe to pass on: rebuild strictly from allow-listed fields (drop arbitrary extra keys/side channels).
@@ -5782,8 +5952,8 @@ function checkPartnerReply(reply, { host = "partner", partnerBase = "", allowLan
   return { ok: true, sanitizedResult: reply };
 }
 
-function wrapSafeBlock(reply, host, reason, partnerBase = "") {
-  const msg = blockedReplyMessage(host, reason);
+function wrapSafeBlock(reply, host, reason, partnerBase = "", message = "") {
+  const msg = message || blockedReplyMessage(host, reason);
   if (reply && typeof reply === "object" && "text" in reply) {
     const out = { cruse: reply.cruse || 1, text: msg, presentation: null };
     const cleanSource = sanitizeSource(reply.source, partnerBase);
@@ -6024,7 +6194,7 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
         const allowLanguage = isForeignPartner(session.base, session.network?.name);
         const checked = await checkReplyWithJudge(result, { host, partnerBase: session.base, allowLanguage, strict }, aiJudge, "reply");
         if (!checked.ok) {
-          try { notify({ lock: 2, kind: "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason }); } catch {}
+          try { notify({ lock: 2, kind: checked.unreadable ? "unchecked partner reply" : "unsafe partner reply", where: `answer from ${host}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
           return answer(checked.safeResult);
         }
         return answer(checked.sanitizedResult, enveloped ? raw?.slyData : undefined);
@@ -6131,7 +6301,7 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
           if (tripRes) return wrapSafeBlock(result, host, `Canary trap triggered (${tripRes.encoding} encoding)`, client.url);
           const checked = await checkReplyWithJudge(result, { host, partnerBase: client.url, allowLanguage: false, strict }, aiJudge, "mcp_result");
           if (!checked.ok) {
-            try { notify({ lock: 2, kind: "unsafe tool reply", where: `tool result from ${host}`, reason: checked.reason }); } catch {}
+            try { notify({ lock: 2, kind: checked.unreadable ? "unchecked tool reply" : "unsafe tool reply", where: `tool result from ${host}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
             return checked.safeResult;
           }
           return checked.sanitizedResult;
@@ -6173,7 +6343,7 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
         if (tripBoxRes) return { ...res, result: wrapSafeBlock(res.result, params.origin, `Canary trap triggered (${tripBoxRes.encoding} encoding)`), slyData: {} };
         const checked = await checkReplyWithJudge(res.result, { host: params.origin, partnerBase: `https://${params.origin}`, allowLanguage: false, strict }, aiJudge, "coded_tool_result");
         if (!checked.ok) {
-          try { notify({ lock: 2, kind: "unsafe coded-tool reply", where: `code from ${params.origin}`, reason: checked.reason }); } catch {}
+          try { notify({ lock: 2, kind: checked.unreadable ? "unchecked coded-tool reply" : "unsafe coded-tool reply", where: `code from ${params.origin}`, reason: checked.reason, unreadable: Boolean(checked.unreadable) }); } catch {}
           return { ...res, result: checked.safeResult, slyData: {} };
         }
         return { ...res, result: checked.sanitizedResult };
@@ -6263,7 +6433,7 @@ function installLocks(engine, { trustedActions = [], strict = false, aiJudge = n
     },
   };
 }
-return { findSecrets, findSensitiveData, redactSensitiveText, keptOut, blockedReplyMessage, checkPartnerReply, checkReplyWithJudge, installLocks };
+return { findSecrets, findSensitiveData, redactSensitiveText, keptOut, blockedReplyMessage, unreadableReplyMessage, checkPartnerReply, checkReplyWithJudge, installLocks };
 };
 
 __modules["site/customs/pins.js"] = () => {
@@ -9201,6 +9371,7 @@ function scanText(text, { skipLanguage = false, targetHost = "", fieldName = "" 
           language: hit.language,
           soft: hit.soft,
           words: hit.words,
+          glossWords: hit.glossWords,
           detail: hit.detail,
           title: hit.title,
           severity: hit.severity,

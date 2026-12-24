@@ -1780,6 +1780,7 @@ export function scanText(text, { skipLanguage = false, targetHost = "", fieldNam
           language: hit.language,
           soft: hit.soft,
           words: hit.words,
+          glossWords: hit.glossWords,
           detail: hit.detail,
           title: hit.title,
           severity: hit.severity,
